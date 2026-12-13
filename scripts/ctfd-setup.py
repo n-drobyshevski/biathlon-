@@ -198,15 +198,22 @@ NONCE_JS_RE = re.compile(r"'csrfNonce':\s*\"([0-9a-f]+)\"")
 
 
 def set_env_value(path, key, value):
-    """Set KEY=value in .env: replace the line (or its commented placeholder), else append."""
+    """Set KEY=value in .env. read_env() keeps the LAST KEY= line, so every active
+    KEY= line is collapsed into one; failing that, the commented placeholder
+    (# KEY=...) is filled in; failing that, the line is appended."""
     lines = open(path, encoding="utf-8").read().splitlines() if os.path.exists(path) else []
-    pat = re.compile(rf"^#?\s*{re.escape(key)}=")
-    for i, line in enumerate(lines):
-        if pat.match(line):
-            lines[i] = f"{key}={value}"
-            break
+    active = re.compile(rf"^\s*{re.escape(key)}\s*=")
+    placeholder = re.compile(rf"^#\s*{re.escape(key)}\s*=")
+    hits = [i for i, line in enumerate(lines) if active.match(line)]
+    if hits:
+        lines[hits[0]] = f"{key}={value}"
+        lines = [line for i, line in enumerate(lines) if i not in hits[1:]]
     else:
-        lines.append(f"{key}={value}")
+        spot = next((i for i, line in enumerate(lines) if placeholder.match(line)), None)
+        if spot is None:
+            lines.append(f"{key}={value}")
+        else:
+            lines[spot] = f"{key}={value}"
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
 
