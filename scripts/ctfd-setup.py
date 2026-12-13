@@ -56,6 +56,7 @@ CTFD_URL may also come from the shell environment.
 Standard library only, so it runs with the Pi's system python3.
 """
 import argparse
+import datetime
 import http.cookiejar
 import json
 import os
@@ -149,7 +150,12 @@ class CTFd:
             with urllib.request.urlopen(req, timeout=20) as resp:
                 body = resp.read()
         except urllib.error.HTTPError as e:
-            raise SystemExit(f"CTFd {method} {path} failed: HTTP {e.code} {e.read()[:300]!r}")
+            detail = e.read()[:300]
+            if e.code in (401, 403) and b"expired" in detail:
+                raise SystemExit("CTFD_TOKEN in .env has expired (CTFd tokens made by hand last 30 days). "
+                                 "Log in to CTFd as the admin, Settings > Access Tokens, generate a new "
+                                 "one with a far expiration date, put it in .env as CTFD_TOKEN and re-run.")
+            raise SystemExit(f"CTFd {method} {path} failed: HTTP {e.code} {detail!r}")
         except urllib.error.URLError as e:
             raise SystemExit(f"Cannot reach CTFd at {self.url}: {e.reason}")
         out = json.loads(body) if body else {}
@@ -267,7 +273,11 @@ def bootstrap_ctfd(url, env, env_path, user_mode):
     if not m:
         raise SystemExit("Setup done, but the admin session nonce was not found. Create a token in CTFd "
                          "(Settings > Access Tokens), put CTFD_TOKEN=... in .env and re-run.")
-    _, body = fetch("/api/v1/tokens", data=json.dumps({"description": "ctfd-setup.py"}).encode(),
+    # CTFd tokens last 30 days unless told otherwise: ask for a year, so a lab set up
+    # weeks before the event still works on the day.
+    expires = (datetime.date.today() + datetime.timedelta(days=365)).isoformat()
+    _, body = fetch("/api/v1/tokens", data=json.dumps({"description": "ctfd-setup.py",
+                                                       "expiration": expires}).encode(),
                     headers={"Content-Type": "application/json", "CSRF-Token": m.group(1)})
     token = (json.loads(body).get("data") or {}).get("value")
     if not token:
