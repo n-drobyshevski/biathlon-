@@ -17,9 +17,11 @@ cat <<'BANNER'
 
  Les fichiers de preuve sont sur Intranet
  DécaFlop (port 8020) ; les services sur
- l'IP du Pi. curl/wget pour les récupérer.
- Pour le partage (login du challenge 01) :
-   grab http://<IP-du-Pi>:8020/telecharger/<...>
+ l'IP du Pi. Pour récupérer un fichier :
+   wget http://<IP-du-Pi>:<port>/<chemin>
+ Sur le partage (login du challenge 01),
+ copiez le lien du fichier, puis :
+   grab <lien-du-fichier>
 
  En ligne (via Cloudflare), ce terminal n'a
  ni internet ni IP du Pi : visez le service

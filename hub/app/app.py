@@ -321,8 +321,9 @@ def context():
         ("Missions", f"{len(MISSIONS)} missions, {sum(m[4] for m in MISSIONS)} points"),
         ("Ordre", "Conseillé dans l'ordre, mais chaque mission se joue seule"),
         ("Partage interne", "Les fichiers de preuve sont sur « Intranet DécaFlop », l'espace documentaire "
-                            f"interne ({live_where('share')}). L'identifiant de connexion ne s'affiche plus : il "
-                            "se cache dans les ressources du site DécaFlop — commencez par la mission 01."),
+                            f"interne ({live_where('share')}). Son adresse figure sur le portail staff du site "
+                            "DécaFlop (mission 01) ; l'identifiant de connexion, lui, se cache dans les "
+                            "ressources du site."),
         ("Périmètre", "Uniquement les services listés dans l'onglet Missions. Pas besoin d'internet."),
         ("Outils", "Un navigateur suffit, même sur un poste verrouillé. CyberChef et le terminal "
                    "d'équipe tournent sur le Pi, dans l'onglet <a href=\"/outils\">Outils</a>."),
@@ -469,7 +470,8 @@ GUIDE = {
            "Un navigateur suffit.",
            ["Ouvrez `/robots.txt` sur le site DécaFlop.",
             "Repérez la ligne `Disallow:` : elle donne un chemin vers un espace staff.",
-            "Ouvrez ce chemin : le portail staff affiche le flag (et l'identifiant du partage interne, utile plus tard)."]),
+            "Ouvrez ce chemin : le portail staff affiche le flag et l'adresse du partage interne. "
+            "Son identifiant se cache dans les ressources du site, utile plus tard."]),
     "02": ("Un fichier peut en cacher un autre : ici une archive ZIP est collée à la fin d'une image PNG.",
            "Le site, puis CyberChef.",
            ["Dans l'espace presse (`/presse`), téléchargez l'affiche officielle.",
