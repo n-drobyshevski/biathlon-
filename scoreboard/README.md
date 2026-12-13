@@ -1,11 +1,12 @@
 # Scoreboard on the Pi
 
-You need somewhere for teams to submit flags and see the board. Two options.
+You need somewhere for players to submit flags and see the board. Two options.
 
 ## Option A — CTFd (default, included)
 
-CTFd handles **teams, flag checking, the point-costed hints and the live
-scoreboard**. It's part of `docker-compose.yml` (image `ctfd/ctfd:3.8.8`,
+CTFd handles **player accounts, flag checking, the point-costed hints and the
+live scoreboard**. Everyone plays **solo**: one CTFd account per player, with
+their own solves, score and unlocked hints. It's part of `docker-compose.yml` (image `ctfd/ctfd:3.8.8`,
 arm64-native, SQLite, data in the `ctfd-data` volume, ~0.5–0.7 GB RAM), so
 `docker compose up -d --build` starts it with everything else on port **8000**.
 Pull the images once while you still have internet.
@@ -13,8 +14,10 @@ Pull the images once while you still have internet.
 **One-time setup (≈5 minutes):**
 
 1. Open `http://<PiIP>:8000` and complete the setup wizard: event name, **user
-   mode "Teams"**, your admin account. Leave registration open so teams can
-   sign up themselves.
+   mode "Users"** (solo), your admin account. Leave registration open so
+   players can sign up themselves. (`ctfd-setup.py` below switches CTFd to
+   "Users" anyway if you picked "Teams" and no team exists yet; pass
+   `--user-mode teams` to keep team play.)
 2. In CTFd, open **Settings → Access Tokens** (your admin profile) and generate
    a token. Put it in `.env`, with the address players use:
    ```
@@ -30,6 +33,20 @@ Pull the images once while you still have internet.
    to the cellule de crise), the flag from `.env` and the hints with their
    costs. It also sets CTFd's default language to French (`--locale` to change).
    Add `--dry-run` to see what it would do without touching CTFd.
+
+**Accounts made in advance (recommended, no e-mail form for players):**
+CTFd's sign-up form insists on an e-mail. Skip it: create the players' accounts
+yourself, with easy passwords, and hand each player a card.
+```bash
+python3 scripts/ctfd-users.py --count 7 --test --close-registration
+# or by name:  python3 scripts/ctfd-users.py alice bob carla --test
+```
+Passwords look like `bike-beach-42`; e-mails are placeholders (`<pseudo>@ctf.lab`,
+nothing is sent). `--test` adds a hidden `test` account (never on the
+scoreboard) for your dry run; `--close-registration` turns the public sign-up
+off. The pseudo/password list goes to `WRITEUPS/ctfd-comptes.txt` (chmod 600,
+git-ignored). Same pseudo + password for CTFd and the hub. Re-running skips
+existing accounts; `--reset` gives them new passwords. `--dry-run` previews.
 
 **Cross links (set up by the script):**
 

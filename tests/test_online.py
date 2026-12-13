@@ -17,13 +17,13 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOMAIN = "ctf.example.com"
-SUB = {"01": "site", "02": "site", "03": "site", "04": "idor", "05": "share", "06": "sqli",
-       "07": "share", "09": "share", "10": "jwt", "11": "git", "12": "ssti", "13": "share",
-       "14": "sapgw", "15": "share"}
+SUB = {"01": "site", "02": "site", "03": "site", "04": "site", "05": "share", "06": "sqli",
+       "07": "share", "08": "share", "09": "share", "10": "jwt", "11": "git", "12": "ssti", "13": "share",
+       "14": "sapgw", "15": "share", "16": "warroom"}
 # online: these each get their own internal network (shared with cloudflared
 # only); everything else (challenges, share, toolbox) sits on `internal`
-ONLINE_NET = {"ctfd": "scoreboard", "hub": "front", "cyberchef": "chef"}
-SERVICES = ["hub", "staff", "share", "idor", "sqli", "jwt", "gitleak", "ssti", "sapgw",
+ONLINE_NET = {"ctfd": "scoreboard", "hub": "front", "cyberchef": "chef", "warroom": "warroom"}
+SERVICES = ["hub", "staff", "share", "idor", "sqli", "jwt", "gitleak", "ssti", "sapgw", "warroom",
             "ctfd", "cyberchef", "toolbox"]
 
 
@@ -93,14 +93,14 @@ def test_dry_run_domain_from_env_and_host_wins(setup_mod):
 
 # -------------------------------------------------- intranet cross-links
 def test_intranet_menu_follows_subdomains_online(monkeypatch):
-    monkeypatch.setenv("FLAG", "TRIATHLON{idor_online}")
-    c = _load("intra_idor_online", ROOT / "challenges" / "04-web-idor" / "app" / "app.py").app.test_client()
-    online = c.get("/", base_url=f"http://idor.{DOMAIN}", headers={"X-Forwarded-Proto": "https"}).data.decode()
-    for sub in ("share", "sqli", "jwt", "git", "ssti", "sapgw"):
+    monkeypatch.setenv("FLAG", "TRIATHLON{sqli_online}")
+    c = _load("intra_sqli_online", ROOT / "challenges" / "06-web-sqli" / "app" / "app.py").app.test_client()
+    online = c.get("/", base_url=f"http://sqli.{DOMAIN}", headers={"X-Forwarded-Proto": "https"}).data.decode()
+    for sub in ("share", "idor", "jwt", "git", "ssti", "sapgw"):
         assert f'href="https://{sub}.{DOMAIN}/"' in online, sub
     assert not re.search(r'href="https?://[^"]*:\d+', online)
-    offline = c.get("/", base_url="http://10.0.0.5:8004").data.decode()
-    for port in (8020, 8006, 8010, 8011, 8012, 8014):
+    offline = c.get("/", base_url="http://10.0.0.5:8006").data.decode()
+    for port in (8020, 8004, 8010, 8011, 8012, 8014):
         assert f'href="http://10.0.0.5:{port}/"' in offline, port
     assert DOMAIN not in offline
 
@@ -148,7 +148,7 @@ def test_hub_labels_show_subdomain_when_url_set(hub, monkeypatch):
     page = hub.get("/").data.decode()
     assert f'<span class="mute">(share.{DOMAIN})</span>' in page
     assert '<span class="mute">(:8020)</span>' not in page
-    assert '<span class="mute">(:8004)</span>' in page            # not overridden: unchanged
+    assert '<span class="mute">(:8006)</span>' in page            # not overridden: unchanged
     assert f"share.{DOMAIN}" in hub.get("/contexte").data.decode()
 
 
@@ -214,10 +214,13 @@ def test_online_overlay_isolates_every_service():
         assert "no-new-privileges:true" in svc["security_opt"], name
         assert svc["cap_drop"] == ["ALL"], name
         assert svc.get("read_only") is True, name                      # app cannot rewrite itself
-        assert 0 < svc.get("pids_limit", 0) <= 256, name               # no fork bomb
+        cap = 1024 if name == "toolbox" else 256     # toolbox: 64 per player, in shell.sh
+        pids = svc.get("pids_limit") or svc.get("deploy", {}).get("resources", {}).get("limits", {}).get("pids", 0)
+        assert 0 < pids <= cap, name                                    # no fork bomb (either form)
         for v in svc.get("volumes", []):
-            if v["type"] == "volume":                                # CTFd's own data volume
-                assert (name, v["source"]) == ("ctfd", "ctfd-data"), name
+            if v["type"] == "volume":            # CTFd's data, the terminal homes, the hub's notepads
+                assert (name, v["source"]) in (("ctfd", "ctfd-data"), ("hub", "hub-data"),
+                                               ("toolbox", "toolbox-data")), name
                 continue
             # the only host path mounted anywhere: the read-only player evidence
             assert v["type"] == "bind" and v["target"] == "/handouts" and v.get("read_only"), name
@@ -229,7 +232,7 @@ def test_online_overlay_isolates_every_service():
     assert cf.get("read_only") is True and cf.get("pids_limit")
     tb = cfg["services"]["toolbox"]["command"]
     assert tb[0] == "ttyd" and "-O" in tb and "-W" in tb                # websocket origin check
-    assert any(t.startswith("/work:") for t in cfg["services"]["toolbox"]["tmpfs"])
+    assert any(v["target"] == "/work" for v in cfg["services"]["toolbox"]["volumes"])  # player homes
     # metrics/config/pprof on loopback only: never reachable from the challenges
     assert cf["command"] == ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
     # fixed bridge name, matched by scripts/cloudflare-egress.sh

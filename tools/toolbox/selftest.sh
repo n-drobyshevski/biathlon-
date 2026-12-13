@@ -12,11 +12,17 @@ has() { command -v "$1" >/dev/null 2>&1; }
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 cd "$tmp" || exit 1
+# The image is read-only and this may run as root: john and jwt_tool keep their
+# per-user files in ~, so give them a throwaway home.
+export HOME="$tmp"
+# hashcat finds its folder from the account (root's home is read-only), not
+# from $HOME: point it here through the XDG variables it honours.
+export XDG_DATA_HOME="$tmp/.local/share" XDG_CACHE_HOME="$tmp/.cache" XDG_CONFIG_HOME="$tmp/.config"
 
 echo "Commandes installées"
 for t in git git-dumper curl wget python3 jq xxd strings file unzip \
          binwalk foremost exiftool pngcheck fls icat mmls tshark \
-         john zip2john hashcat jwt_tool grab; do
+         john zip2john hashcat jwt_tool ffuf grab; do
     if has "$t"; then ok "$t"; else bad "$t introuvable"; fi
 done
 
@@ -33,6 +39,11 @@ if john --format=Raw-MD5 --wordlist=words.txt --pot=./t.pot md5.txt >/dev/null 2
 else
     bad "john ne casse pas un MD5 de test"
 fi
+
+echo "Wordlists"
+for w in /usr/share/wordlists/sap_default.txt /usr/share/wordlists/jwt_secrets.txt; do
+    if [ -s "$w" ]; then ok "$w"; else bad "$w absente ou vide"; fi
+done
 
 echo "hashcat"
 modes="$(hashcat --help 2>/dev/null)"

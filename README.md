@@ -42,6 +42,7 @@ enough for 6 people to split up and work in parallel.
 | 05 | The Timing Booth | Forensics (pcap) | Medium | 100 | handout |
 | 06 | Results Admin | Web (SQLi) | Medium | 125 | live (`:8006`) |
 | 07 | The Referee's USB | Forensics (carving) | Medium | 125 | handout |
+| 08 | Le Signal Fantôme | Forensics (network) | Medium | 125 | handout |
 | 09 | Who Rigged the Race? 🏁 | **SAP** | **Hard** | 250 | handout (finale) |
 
 The finale (09) closes the sabotage story. Missions **10–15** are an optional
@@ -56,8 +57,9 @@ are independent of the main trail.
 | 13 | Saved for Convenience | **SAP** | Easy | 75 | handout |
 | 14 | The Open Gateway | **SAP** | Medium | 150 | live (`:8014`) |
 | 15 | Hardcoded | **SAP** | Medium | 150 | handout |
+| 16 | Rapport d'Incident Final | **Synthèse** (team) | Final | 300 | live (`:8099`, War Room) |
 
-**14 challenges** · 4 easy · 6 medium · 4 hard. Total **1750 pts**.
+**16 challenges** · 4 easy · 7 medium · 4 hard · 1 final (team). Total **2175 pts**.
 Flag format: `TRIATHLON{...}`.
 
 Each challenge folder has a player-facing `README.md` (prompt + point-costed
@@ -82,7 +84,7 @@ docker compose up -d --build
 # 3) build the forensics / stego / SAP handout files -> handouts/dist/
 ./scripts/build-handouts.sh
 
-# 4) scoreboard: finish CTFd's setup wizard at http://<PiIP>:8000 (mode "Teams"),
+# 4) scoreboard: finish CTFd's setup wizard at http://<PiIP>:8000 (mode "Users": solo),
 #    put CTFD_TOKEN + CTF_HOST in .env, then load the challenges:
 python3 scripts/ctfd-setup.py
 ```
@@ -100,8 +102,16 @@ For true first-timers, the hub also has an optional **Mode guidé** tab: a
 step-by-step walkthrough of every mission (what the technique is, where to go,
 then the steps revealed one at a time, always stopping before the flag). It is
 gated by a simple password (`GUIDE_PASSWORD`, default `debutant`) so ordinary
-players don't hit spoilers — hand the word only to teams that want the training
+players don't hit spoilers — hand the word only to players who want the training
 wheels.
+
+Players **sign in to the hub with their scoreboard (CTFd) account** first, so
+finish CTFd's setup before they arrive. Their mission statuses are then saved on
+the Pi per player. Offline there's no Google Docs, so the hub also has a
+**Bloc-notes** tab: a private notepad per player, and shared notepads with other
+players added by name, in solo or team mode. All of it lives on the Pi (the
+`hub-data` volume); settings and organizer commands are in
+[handouts/HOSTING.md](handouts/HOSTING.md).
 
 Live services after step 2:
 
@@ -116,7 +126,7 @@ Live services after step 2:
 | 8011 | 11 Timing site (exposed .git) |
 | 8012 | 12 Certificate generator (SSTI) |
 | 8014 | 14 SAP gateway (reginfo) |
-| 8000 | CTFd scoreboard: teams, flags, hints, ranking |
+| 8000 | CTFd scoreboard: one account per player, flags, hints, ranking |
 
 Where players find each file (all built into `handouts/dist/` by step 3, then
 mounted read-only into the service that publishes them):
@@ -126,12 +136,13 @@ On the **internal share** `Intranet DécaFlop` (`:8020`, log in `equipe-it` /
 
 ```
 Chronométrage / Captures / timing_booth.pcap                     -> 05
+Réseau / Captures terrain / phantom_signal.zip (mot de passe: infected) -> 08
 Arbitrage / Pièces / referee_usb.img                             -> 07
 Basis SAP / Exports / SAP_USR02_export.csv, sap_hint.txt         -> 09
 IT / Outils / wordlist.txt                                       -> 09
 Direction de course / Dossier incident / case_file.zip           -> 09
 IT / Sauvegardes postes / portable-equipe-03 / dflop_erp.sap     -> 13
-Basis SAP / Développements / ZDFLOP_RESULT_EXPORT.abap           -> 15
+Basis SAP / Développements / ZDFLOP_RESULT_EXPORT.abap, abap_lisezmoi.txt  -> 15
 ```
 
 Clicking a file name opens a read-only viewer (`/apercu/<chemin>`): text, ABAP
@@ -171,8 +182,10 @@ docker compose up -d --build   # restart with new flags
 python3 scripts/ctfd-setup.py  # push the new flags to CTFd
 ```
 
-The last line pushes the new flags to CTFd; teams and scores are kept. To wipe
-them too, use `docker compose down -v` and redo CTFd's setup wizard.
+The last line pushes the new flags to CTFd; player accounts and scores are
+kept, and so are the players' terminal spaces (logins, files, sessions). To
+wipe them too before a new event, use `docker compose down -v` (it deletes the
+`ctfd-data` and `toolbox-data` volumes) and redo CTFd's setup wizard.
 
 ---
 
@@ -198,8 +211,14 @@ CLOUDFLARE.md          optional online hosting runbook (Tunnel + Access)
 WRITEUPS/              organizer solutions (git-ignored, shared privately)
 ```
 
-Every internal tool (the share, the staff portal and challenges 04, 06, 10,
-11, 12, 14) shares one intranet look: `intranet.py` (page chrome) and
+Every internal tool (the share, the staff portal and challenges 06, 10, 11,
+14) shares one intranet look: `intranet.py` (page chrome) and
 `static/intranet.css`. Each Docker build only sees its own folder, so the two
 files are copied into every app; `tests/test_intranet_assets.py` fails if a
 copy drifts. Edit them in `share/app/`, then copy them to the others.
+
+The two athlete-facing apps, 04 (Espace athlètes) and 12 (Certificats de
+finaliste), are reached from the DécaFlop site's championship page, so they
+wear the public site look instead: `vitrine.py` (the site's header and footer,
+linking back to `:8001`), a copy of the site's `static/decaflop.css` and
+`static/vitrine.css`, identical in both apps (`tests/test_vitrine.py`).

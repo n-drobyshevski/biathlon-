@@ -12,6 +12,11 @@ values and never echoed either.
 The one deliberate recon artifact: every page loads /assets/site.config.js (served
 by app.py), which ships the team service account (base64) — the path to the
 Intranet DécaFlop login that gates the share-hosted challenges.
+
+Out of the story, every storefront page also carries the game's floating
+shortcuts (fab.py, bottom right): the hub ("Cellule de crise"), Outils and,
+once the player has logged in to the share, the Intranet DécaFlop. The staff
+portal does not (it uses the intranet chrome, not this layout).
 """
 import os
 import zlib
@@ -20,7 +25,9 @@ from urllib.parse import urlencode
 
 from flask import Blueprint, Response, abort, request, send_from_directory
 
+import fab
 from icons import ui
+import intranet  # cross-links to the internal tools (host:port offline, subdomain online)
 
 shop = Blueprint("shop", __name__)
 NB = "\u00a0"   # non-breaking space (French typography, prices)
@@ -457,7 +464,7 @@ def layout(title, body, current="", notice=""):
     nav = "".join(f'<a href="{h}"{CUR if h == current else ""}>{label}</a>' for h, label in NAV)
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title}</title><link rel="stylesheet" href="/static/decaflop.css">
+<title>{title}</title><link rel="stylesheet" href="/static/decaflop.css">{fab.CSS}
 <script src="/assets/site.config.js" defer></script></head><body>
 <a class="skip" href="#main">Aller au contenu</a>
 <header class="hd"><div class="in">
@@ -471,6 +478,7 @@ def layout(title, body, current="", notice=""):
 {notice}
 <main id="main">{body}</main>
 {footer()}
+{fab.render("site", fab.default_urls())}
 </body></html>"""
 
 
@@ -845,6 +853,13 @@ def championship():
 </div></section>
 <section class="sec" id="equipement"><div class="in"><div class="sec-hd"><h2>L'équipement de la finale</h2>
  <a href="/natation">Voir les rayons</a></div><div class="grid">{"".join(card(s) for s in FINAL_KIT[:4])}</div></div></section>
+<section class="sec" id="athletes"><div class="in"><div class="panel narrow"><h2>Vous êtes inscrit à la finale ?</h2>
+ <p>Votre dossier de course (vague de départ, emplacement au parc à vélos, documents) est consultable dans
+  l'Espace athlètes. Le lien de connexion vous a été envoyé par SMS lors de votre inscription.</p>
+ <div class="btns"><a class="btn" href="{intranet.app_url('athletes')}">Accéder à l'Espace athlètes</a></div>
+ <p class="small mute" style="margin-top:12px">Vous avez passé la ligne&#160;? Imprimez votre
+  <a href="{intranet.app_url('certificats')}">certificat de finaliste</a> au village partenaires.</p>
+</div></div></section>
 <section class="sec grey"><div class="in"><div class="sec-hd"><h2>Venir en spectateur</h2></div><div class="cols2">
  <div class="panel"><h2>Accès</h2><p>Navettes gratuites depuis le centre-ville toutes les 15 minutes. Parking vélo
   surveillé près du stade.</p></div>
@@ -978,6 +993,8 @@ def account():
  <p>L'espace client est fermé pendant la compétition. Vos commandes et vos factures restent consultables en
   magasin, sur présentation d'une pièce d'identité.</p>
  <div class="btns"><a class="btn" href="/magasins">Trouver un magasin</a><a class="btn line" href="/aide#commande">Suivi de commande</a></div>
+ <p class="small mute" style="margin-top:14px">Concurrent de la finale ? Votre dossier de course n'est pas ici :
+  il est dans l'<a href="{intranet.app_url('athletes')}">Espace athlètes</a>.</p>
 </div></div></section>"""
     return html(layout("Mon compte - DécaFlop", fr(body)))
 

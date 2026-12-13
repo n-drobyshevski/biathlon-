@@ -1,11 +1,10 @@
-"""Challenge 01 is the soft gate to the Intranet DécaFlop login.
+"""Challenge 01 hides the Intranet DécaFlop login in the public site (soft gate).
 
-The staff portal (reached via robots.txt) gives the share's address but no
-password; the login leaks from the public site's front-end config,
-/assets/site.config.js, base64-encoded ("user:pass"). The share's own
-authentication is unchanged. docker-compose feeds the SAME env to both the staff
-(01) and share containers, so the leaked login is exactly the one the share
-accepts.
+The share's own authentication is unchanged. The staff portal only gives the
+share's ADDRESS and a hint; the login itself ships base64-encoded ("user:pass")
+in /assets/site.config.js, which every public DécaFlop page loads. docker-compose
+feeds the SAME env to both the staff (01) and share containers, so the login
+hidden in the front-end is exactly the one the share accepts.
 """
 import base64
 import importlib.util
@@ -26,7 +25,7 @@ def _load(name, path):
     return mod
 
 
-def test_staff_site_leaks_login_the_share_accepts(dist, monkeypatch):
+def test_site_front_end_hides_the_login_the_share_accepts(dist, monkeypatch):
     user, pw = "crew-test-07", "gate-pw-test-4821"
     monkeypatch.setenv("SHARE_USER", user)
     monkeypatch.setenv("SHARE_PASSWORD", pw)
@@ -35,29 +34,29 @@ def test_staff_site_leaks_login_the_share_accepts(dist, monkeypatch):
     monkeypatch.setenv("HANDOUT_DIR", str(dist))
     if str(STAFF_APP) not in sys.path:
         sys.path.insert(0, str(STAFF_APP))
-
-    # 01 staff portal (reached via robots.txt): the share URL, but no login
     staff = _load("staff_gate", STAFF_APP / "app.py")
-    client = staff.app.test_client()
-    page = client.get("/staff-portal-7f3a9", base_url="http://10.0.0.5:8001").data.decode()
+    c = staff.app.test_client()
+
+    # 01 staff portal (reached via robots.txt): share address + hint, NO login
+    page = c.get("/staff-portal-7f3a9", base_url="http://10.0.0.5:8001").data.decode()
     assert "http://10.0.0.5:8020" in page                       # host-relative share URL
     assert "TRIATHLON{staff_gate}" in page                      # 01's own flag kept
     assert "SAP DFlop ERP" in page                              # SAP-user note kept
-    assert pw not in page and "Mot de passe" not in page        # password not printed
+    assert "ressources front" in page                           # the hint
+    assert pw not in page and user not in page
 
-    # the public site loads the front config, which leaks the login (base64)
-    assert "/assets/site.config.js" in client.get("/").data.decode()
-    js = client.get("/assets/site.config.js").data.decode()
-    svc = re.search(r'svc: "([A-Za-z0-9+/=]+)"', js).group(1)
-    shown_user, shown_pass = base64.b64decode(svc).decode().split(":", 1)
+    # every public page loads the front config, which leaks user:pass in base64
+    assert "/assets/site.config.js" in c.get("/").data.decode()
+    js = c.get("/assets/site.config.js").data.decode()
+    assert pw not in js                                         # not in clear text
+    b64 = re.search(r'svc:\s*"([A-Za-z0-9+/=]+)"', js).group(1)
+    shown_user, shown_pass = base64.b64decode(b64).decode().split(":", 1)
     assert (shown_user, shown_pass) == (user, pw)
 
     # the share, from the SAME env, accepts exactly those creds and rejects others
     share = _load("share_gate", SHARE_APP / "app.py")
-    share._FAILS.clear()
     assert share.app.test_client().post(
         "/login", data={"identifiant": shown_user, "motdepasse": shown_pass}).status_code == 302
-    share._FAILS.clear()
     assert share.app.test_client().post(
         "/login", data={"identifiant": shown_user, "motdepasse": "not-the-password"}).status_code == 401
 

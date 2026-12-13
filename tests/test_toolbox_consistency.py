@@ -116,7 +116,8 @@ def test_banner_lists_only_installed_tools():
 def test_selftest_checks_every_installed_command():
     selftest = (TOOLBOX / "selftest.sh").read_text()
     checked = set(re.search(r"for t in (.*?); do", selftest, re.S).group(1).replace("\\", " ").split())
-    expected = installed() - {"ttyd", "player-shell", "selftest", "rar2john"}
+    expected = installed() - {"ttyd", "player-shell", "selftest", "rar2john",
+                              "toolbox-init", "toolbox-admin"}
     assert expected <= checked, sorted(expected - checked)
     # and the modes the hints rely on
     for needle in ("Raw-MD5", "HMAC-SHA256", "16500", "jwt_tool"):

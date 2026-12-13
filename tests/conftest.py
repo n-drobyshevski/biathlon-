@@ -8,6 +8,7 @@ loaded under a unique name with importlib to avoid a clash.
 import importlib.util
 import os
 import pathlib
+import re
 import sys
 
 import pytest
@@ -23,6 +24,7 @@ TEST_FLAGS = {
     "FLAG_03_EXIF": "TRIATHLON{exif_meta_test}",
     "FLAG_05_PCAP": "TRIATHLON{pcap_creds_test}",
     "FLAG_07_USB": "TRIATHLON{usb_carve_test}",
+    "FLAG_08_PHANTOM": "TRIATHLON{phantom_pcap_test}",
     "FLAG_09_SAP_USR02": "TRIATHLON{sap_usr02_test}",
     "SABOTEUR_NAME": "viktor_lindqvist",
     "FLAG_13_SAP_SHORTCUT": "TRIATHLON{sap_shortcut_test}",
@@ -49,6 +51,7 @@ def dist(tmp_path_factory):
     gen.gen_exif()
     gen.gen_pcap()
     gen.gen_usb()
+    gen.gen_phantom()
     gen.gen_sap()
     gen.gen_sap_shortcut()
     gen.gen_sap_abap()
@@ -71,13 +74,36 @@ def shop(shop_module):
 
 
 @pytest.fixture(scope="session")
-def hub_module(dist):
+def hub_module(dist, tmp_path_factory):
     os.environ["HANDOUT_DIR"] = str(dist)
+    os.environ["NOTES_DB"] = str(tmp_path_factory.mktemp("notes") / "notes.db")   # Bloc-notes store
+    if str(HUB_APP) not in sys.path:
+        sys.path.insert(0, str(HUB_APP))
     return _load("hub_app", HUB_APP / "app.py")
+
+
+def hub_signin(client, pseudo="testeur", password="testeur-pw"):
+    """Sign a hub test client in (local accounts in tests: CTFD_INTERNAL_URL is unset)."""
+    page = client.get("/connexion").data.decode()
+    tok = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+    r = client.post("/connexion", data={"pseudo": pseudo, "motdepasse": password, "csrf": tok})
+    assert r.status_code == 302, r.data[:300]
+    # some tests reach the hub on the Pi's address: the browser would sign in there too
+    value = client.get_cookie("hub_session").value
+    for host in ("10.0.0.5", "10.0.0.7"):
+        client.set_cookie("hub_session", value, domain=host)
+    return client
 
 
 @pytest.fixture()
 def hub(hub_module):
+    """A signed-in player: every hub sheet sits behind the sign-in (HUB_LOGIN=1)."""
+    return hub_signin(hub_module.app.test_client())
+
+
+@pytest.fixture()
+def hub_anon(hub_module):
+    """A browser that has not signed in to the hub."""
     return hub_module.app.test_client()
 
 
@@ -101,7 +127,6 @@ def share_anon(share_module):
 @pytest.fixture()
 def share(share_module):
     """A share client that is logged in as the crew account."""
-    share_module._FAILS.clear()                      # not tripped by a prior test
     c = share_module.app.test_client()
     r = c.post("/login", data={"identifiant": "equipe-it", "motdepasse": SHARE_PASSWORD})
     assert r.status_code == 302

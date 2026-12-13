@@ -10,28 +10,40 @@ with a link to each live service.
   ports; override with <KEY>_URL (e.g. IDOR_URL, SHARE_URL) if needed.
 - The crew login for the share is given in the Contexte sheet.
 - Scoreboard (CTFd): CTFD_PORT links it on the player's host; SCOREBOARD_URL
-  overrides the address. Teams submit flags there.
+  overrides the address. Players submit flags there (solo accounts).
 - ctfd_ids.json is still read from HANDOUT_DIR (written by ctfd-setup.py) for
   the "Soumettre le flag" deep links.
 - Nothing here mentions or links to the staff portal (challenge 01 itself).
+- Bloc-notes (notes.py, its own sheet tab): pseudo sign-in, a private notepad
+  per player and shared notepads with members added by pseudo.
+- Floating shortcuts (fab.py, bottom right): the DécaFlop site, Outils and,
+  once the player has logged in to the share, the Intranet DécaFlop.
 """
 import hashlib
 import hmac
 import json
 import os
+import sys
 from html import escape
 from urllib.parse import quote, urlsplit
 
 from flask import Flask, Response, redirect, request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # sibling fab.py
+import fab  # noqa: E402
+import notes  # noqa: E402
+
 app = Flask(__name__)
 
 
 TABS = [("/", "Missions"), ("/contexte", "Contexte"), ("/outils", "Outils"),
-        ("/guide", "Mode guidé"), ("/contacts", "Contacts")]
+        ("/guide", "Mode guidé"), ("/bloc-notes", "Bloc-notes"), ("/contacts", "Contacts")]
 
-# Formula bar follows the clicked cell; "Statut" choices are kept in the
-# player's own browser (localStorage), never sent anywhere.
+# Formula bar follows the clicked cell. "Statut": signed in, each choice is
+# saved on the Pi for that player (window.HUB_STATUT, see notes.py /statut);
+# the first time, statuses left in this browser are moved there, then removed
+# from the browser so the next player on a shared laptop starts clean. Not
+# signed in (HUB_LOGIN=0), they stay in the browser's localStorage as before.
 SCRIPT = """<script>
 (function(){
  var ref=document.getElementById('ref'),val=document.getElementById('val');
@@ -44,11 +56,22 @@ SCRIPT = """<script>
   });
  });
  var store=null;try{store=window.localStorage}catch(e){}
+ var api=window.HUB_STATUT||null;
+ function send(sel){
+  return fetch('/statut',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',
+   'X-CSRF':api.csrf},body:JSON.stringify({mission:sel.dataset.k,state:sel.value})}).then(function(r){
+   sel.classList.toggle('unsaved',!r.ok);sel.title=r.ok?'':'Pas enregistré, réessayez'})
+   .catch(function(){sel.classList.add('unsaved');sel.title='Pas enregistré, réessayez'});
+ }
  document.querySelectorAll('select[data-k]').forEach(function(sel){
   var k='statut-'+sel.dataset.k;
-  try{var v=store&&store.getItem(k);if(v)sel.value=v}catch(e){}
-  var paint=function(){sel.closest('tr').dataset.statut=sel.value};paint();
-  sel.addEventListener('change',function(){try{store&&store.setItem(k,sel.value)}catch(e){}paint()});
+  var paint=function(){sel.closest('tr').dataset.statut=sel.value};
+  if(api){
+   if(api.empty){try{var old=store&&store.getItem(k);if(old&&old!==sel.value){sel.value=old;send(sel)}
+    store&&store.removeItem(k)}catch(e){}}
+  }else{try{var v=store&&store.getItem(k);if(v)sel.value=v}catch(e){}}
+  paint();
+  sel.addEventListener('change',function(){if(api){send(sel)}else{try{store&&store.setItem(k,sel.value)}catch(e){}}paint()});
  });
 })();
 </script>"""
@@ -64,26 +87,40 @@ DOC = "suivi_incident_finale_2026.ods"
 
 def layout(title, body, tab="/", cell="", formula="", note="", scripts=""):
     here = ' aria-current="page"'
-    tabs = "".join(f'<a href="{h}"{here if h == tab else ""}>{t}</a>' for h, t in TABS)
+    tabs = "".join(f'<a href="{h}"{here if h == tab else ""}>{t}{notes.tab_badge() if h == "/bloc-notes" else ""}</a>'
+                   for h, t in TABS)
     board = scoreboard_url()
     score = (f'<a class="score" href="{escape(board)}scoreboard"{NEW_TAB}>Tableau des scores {EXT}</a>'
              if board else "")
+    right = f'<span class="right">{score}{notes.header_chip()}</span>'
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{DOC} - {title}</title><link rel="stylesheet" href="/static/crise.css"></head><body>
+<title>{DOC} - {title}</title><link rel="stylesheet" href="/static/crise.css">{fab.CSS}</head><body>
 <header class="title"><span class="doc" aria-hidden="true"></span>
  <div><b>{DOC}</b> <span class="share">partagé avec l'équipe IT d'urgence</span></div>
- {score}</header>
+ {right}</header>
 <div class="menu" aria-hidden="true"><span>Fichier</span><span>Édition</span><span>Affichage</span><span>Insertion</span><span>Format</span><span>Outils</span></div>
 {note}
 <div class="fx"><span class="ref" id="ref">{cell}</span><span class="f">fx</span><span class="v" id="val">{formula}</span></div>
 <main id="main" class="sheet">{body}</main>
 <nav class="tabs" aria-label="Feuilles">{tabs}</nav>
-{SCRIPT}{scripts}</body></html>"""
+{shortcuts()}{scripts}{SCRIPT}</body></html>"""
+
+
+def shortcuts():
+    """Bottom-right buttons: the site, Outils, and the intranet once unlocked."""
+    return fab.render("hub", {
+        "site": service_url("site"), "share": service_url("share"),
+        "cyberchef": tool_url(CYBERCHEF_URL, CYBERCHEF_PORT),
+        "terminal": tool_url(TERMINAL_URL, TERMINAL_PORT),
+        "ctfd": scoreboard_url()})
 
 
 def html(page, status=200):
     return Response(page, status=status, mimetype="text/html")
+
+
+notes.bind(app, layout, html, scoreboard=lambda: scoreboard_url())   # accounts, Bloc-notes, sign-in first
 
 HANDOUT_DIR = os.environ.get("HANDOUT_DIR", "/handouts")
 SCOREBOARD_URL = os.environ.get("SCOREBOARD_URL", "").strip()
@@ -149,10 +186,10 @@ MISSIONS = [
      "se souvient de plus de choses qu'il n'en montre. Quand, où, et qui l'a "
      "prise ?", "site", []),
     ("04", "Pas votre profil", "Web", "Moyen", 100,
-     "L'espace athlètes permet à chacun de consulter son propre profil. Vous êtes "
-     "connecté avec le dossard 1042. Le staff et les admins utilisent le même "
-     "portail, et le profil admin garderait la trace de qui a touché aux listes "
-     "de départ.", "idor", []),
+     "Les concurrents consultent leur dossier dans l'espace athlètes, accessible "
+     "depuis le site du sponsor. Le staff et les admins utilisent le même portail, "
+     "et le profil admin garderait la trace de qui a touché aux listes de départ.",
+     "site", []),
     ("05", "La cabine de chronométrage", "Forensics", "Moyen", 100,
      "La cabine envoie les temps intermédiaires sur le Wi-Fi staff, et sa "
      "connexion passe encore en HTTP en clair. Nous avons capturé le trafic : "
@@ -167,6 +204,11 @@ MISSIONS = [
      "Supprimer un fichier n'efface pas ses octets. Notre image de la clé est dans "
      "le partage interne (Arbitrage / Pièces) : récupérez ce qui a été effacé.",
      "share", []),
+    ("08", "Le Signal Fantôme", "Forensics", "Moyen", 125,
+     "La veille de la course, un équipement inconnu est apparu sur le segment réseau "
+     "de la cabine de chronométrage. Retrouvez son adresse MAC et son IP : elles "
+     "serviront au rapport d'incident final. La capture du réseau est dans le "
+     "partage interne (Réseau / Captures terrain).", "share", []),
     ("09", "Qui a truqué la course ?", "SAP", "Difficile", 250,
      "La table des résultats ZRACE_RESULT a été modifiée la veille de la finale. "
      "Le système a conservé la table des utilisateurs USR02 : comptes, dernières "
@@ -197,13 +239,19 @@ MISSIONS = [
     ("15", "En dur", "SAP", "Moyen", 150,
      "Un rapport ABAP, ZDFLOP_RESULT_EXPORT, pousse les résultats par RFC. "
      "Son jeton d'export n'est « pas censé » figurer dans le code. La source "
-     "est dans le partage interne (Basis SAP / Développements) : lisez-la et "
-     "jugez.", "share", []),
+     "est dans le partage interne (Basis SAP / Développements), avec une courte "
+     "note de lecture : lisez-la et jugez.", "share", []),
+    ("16", "Rapport d'Incident Final", "Collaboratif", "Final", 300,
+     "Mission d'équipe, à ne pas jouer seul. La cellule de crise doit corréler toutes les preuves "
+     "et déposer le rapport de clôture : identité du saboteur, vecteur d'attaque, heure de "
+     "l'incident et équipement fantôme. Il faut les trouvailles des équipes Web, Forensics et SAP : "
+     "mettez-les en commun, puis rendez-vous dans la salle de crise.", "warroom", []),
 ]
 
 PORTS = {"site": ("SITE_URL", 8001), "share": ("SHARE_URL", 8020),
          "idor": ("IDOR_URL", 8004), "sqli": ("SQLI_URL", 8006),
-         "jwt": ("JWT_URL", 8010), "git": ("GIT_URL", 8011), "ssti": ("SSTI_URL", 8012), "sapgw": ("SAPGW_URL", 8014)}
+         "jwt": ("JWT_URL", 8010), "git": ("GIT_URL", 8011), "ssti": ("SSTI_URL", 8012), "sapgw": ("SAPGW_URL", 8014),
+         "warroom": ("WARROOM_URL", 8099)}
 
 
 def service_url(key):
@@ -232,11 +280,12 @@ def live_where(key):
     return (urlsplit(override).netloc if override else "") or LIVE_LABEL[key][1]
 
 
-LEVEL_CLASS = {"Facile": "lv1", "Moyen": "lv2", "Difficile": "lv3"}
+LEVEL_CLASS = {"Facile": "lv1", "Moyen": "lv2", "Difficile": "lv3", "Final": "lv4"}
 LIVE_LABEL = {"site": ("Site DécaFlop", ":8001"), "share": ("Intranet DécaFlop", ":8020"),
               "idor": ("Espace athlètes", ":8004"), "sqli": ("Admin résultats", ":8006"),
               "jwt": ("Results API", ":8010"), "git": ("Site chronométrage", ":8011"),
-              "ssti": ("Générateur de certificats", ":8012"), "sapgw": ("Gateway SAP", ":8014")}
+              "ssti": ("Générateur de certificats", ":8012"), "sapgw": ("Gateway SAP", ":8014"),
+              "warroom": ("Salle de crise (War Room)", ":8099")}
 COLS = "ABCDEFGH"
 
 
@@ -273,6 +322,8 @@ def crisis_cell():
     total = sum(m[4] for m in MISSIONS)
     board = scoreboard_url()
     ids = ctfd_ids()
+    me = notes.current()
+    saved = notes.statuses(me)
     rows = []
     for num, title, cat, level, pts, brief, live, _files in MISSIONS:
         submit = ""
@@ -281,10 +332,13 @@ def crisis_cell():
             if num in ids:            # opens that challenge's popup in CTFd
                 target += "#" + quote(f"{ids[num]['name']}-{ids[num]['id']}", safe="")
             submit = f'<a class="submit" href="{escape(target)}"{NEW_TAB}>Soumettre le flag {EXT}</a>'
-        status = (f'<select data-k="{num}" aria-label="Statut de la mission {num}">'
-                  '<option>À faire</option><option>En cours</option><option>Résolu</option></select>'
-                  + submit)
-        rows.append((f' class="mission" id="mission-{num}"', [
+        state = saved.get(num, notes.STATES[0])
+        opts = "".join(f'<option{" selected" if o == state else ""}>{o}</option>' for o in notes.STATES)
+        status = f'<select data-k="{num}" aria-label="Statut de la mission {num}">{opts}</select>' + submit
+        if level == "Final":      # the team capstone gets its own section and styling
+            rows.append(("", [("Synthèse finale : mission d'équipe, à jouer ensemble une fois les autres "
+                               "pistes réunies", ' colspan="8" class="sect"')]))
+        rows.append((f' class="mission{" finale" if level == "Final" else ""}" id="mission-{num}" data-statut="{state}"', [
             (num, ""), (f'<span class="mn">{num}</span> <b>{fr(title)}</b>', ""), (fr(brief), ' class="desc"'), (cat, ""),
             (f'<span class="chip {LEVEL_CLASS[level]}">{level}</span>', ""), (str(pts), ' class="num"'),
             (access(live), ' class="acc"'), (status, "")]))
@@ -301,29 +355,33 @@ def crisis_cell():
             f'puces de chronométrage. Suivez la piste jusqu\'au coupable. {len(MISSIONS)} missions, '
             f'{total} points. Les flags ont la forme <code>TRIATHLON{{...}}</code>{where}. '
             f'Détails dans l\'onglet <a href="/contexte">Contexte</a>.</p>')
+    api = ""
+    if me:                              # statuses saved on the Pi for this player
+        cfg = json.dumps(notes.status_config(me)).replace("<", "\\u003c")
+        api = f"<script>window.HUB_STATUT={cfg};</script>"
     return html(layout("Missions", fr(body), "/", f"F{n}",
-                       f"=SOMME(F2:F{n-1})", fr(note)))
+                       f"=SOMME(F2:F{n-1})", fr(note), scripts=api))
 
 
 @app.get("/contexte")
 def context():
     board = scoreboard_url()
-    score = (f'<a href="{escape(board)}">{escape(board)}</a> (équipes, flags, indices et classement)' if board
+    score = (f'<a href="{escape(board)}">{escape(board)}</a> (votre compte joueur, flags, indices et classement)' if board
              else "fourni par l'organisation")
     rows = [("", [(k, ""), (v, ' class="desc"')]) for k, v in [
         ("Incident", "Liste de départ de la finale falsifiée"),
         ("Contexte", "La veille de la finale, quelqu'un s'est introduit dans les systèmes de l'événement "
                      "et a truqué la liste de départ en échangeant les puces de chronométrage. Vous êtes "
                      "l'équipe IT d'urgence : suivez la piste à travers le site DécaFlop, la cabine de "
-                     "chronométrage, la clé USB d'un arbitre et le système SAP DFlop ERP. La dernière "
-                     "mission désigne le coupable."),
+                     "chronométrage, la clé USB d'un arbitre et le système SAP DFlop ERP. La mission 09 "
+                     "désigne le coupable ; la synthèse finale (16) boucle le dossier en équipe."),
         ("Format des flags", "<code>TRIATHLON{...}</code>"),
         ("Missions", f"{len(MISSIONS)} missions, {sum(m[4] for m in MISSIONS)} points"),
-        ("Ordre", "Conseillé dans l'ordre, mais chaque mission se joue seule"),
+        ("Ordre", "Conseillé dans l'ordre, chaque mission se joue seule, sauf la synthèse finale (16), "
+                  "qui se joue en équipe"),
         ("Partage interne", "Les fichiers de preuve sont sur « Intranet DécaFlop », l'espace documentaire "
-                            f"interne ({live_where('share')}). Son adresse figure sur le portail staff du site "
-                            "DécaFlop (mission 01) ; l'identifiant de connexion, lui, se cache dans les "
-                            "ressources du site."),
+                            f"interne ({live_where('share')}). L'identifiant de connexion ne s'affiche plus : il "
+                            "se cache dans les ressources du site DécaFlop : commencez par la mission 01."),
         ("Périmètre", "Uniquement les services listés dans l'onglet Missions. Pas besoin d'internet."),
         ("Outils", "Un navigateur suffit, même sur un poste verrouillé. CyberChef et le terminal "
                    "d'équipe tournent sur le Pi, dans l'onglet <a href=\"/outils\">Outils</a>."),
@@ -357,7 +415,7 @@ def tools():
          "chips": ["john (jumbo)", "hashcat", "jwt_tool", "git-dumper", "binwalk", "foremost",
                    "Sleuth Kit", "tshark", "exiftool", "python3"]},
         {"name": "Tableau des scores", "icon": "board", "url": scoreboard_url(),
-         "purpose": "Créez ou rejoignez votre équipe, soumettez les flags et suivez le classement.",
+         "purpose": "Créez votre compte joueur, soumettez les flags et suivez le classement.",
          "chips": ["Équipes", "Flags", "Indices", "Classement"]},
     ]
 
@@ -436,12 +494,10 @@ TOOLS_JS = """<script>
 def outils():
     ts = tools()
     tiles = "".join(tile(n, t) for n, t in enumerate(ts, 1))
-    share = (f'<a href="{escape(service_url("share"))}">Intranet DécaFlop</a> '
-             f'<span class="mute">({escape(live_where("share"))})</span>')
     rows = [("", [(k, ' class="k"'), (v, ' class="desc"')]) for k, v in [
         ("Hors ligne", "Tout tourne sur le Pi de l'événement. Pas besoin d'internet."),
         ("Rien à installer", "Un navigateur suffit, même sur un poste verrouillé."),
-        ("Fichiers de preuve", f"Ils sont sur {share}. Glissez un fichier téléchargé dans la zone "
+        ("Fichiers de preuve", "Glissez un fichier que vous avez téléchargé dans la zone "
                                "Input de CyberChef pour l'analyser."),
         ("Espace de travail", "Le terminal donne à chaque connexion son propre dossier, sur le Pi. "
                               "Il ne voit pas les fichiers de votre ordinateur."),
@@ -470,8 +526,7 @@ GUIDE = {
            "Un navigateur suffit.",
            ["Ouvrez `/robots.txt` sur le site DécaFlop.",
             "Repérez la ligne `Disallow:` : elle donne un chemin vers un espace staff.",
-            "Ouvrez ce chemin : le portail staff affiche le flag et l'adresse du partage interne. "
-            "Son identifiant se cache dans les ressources du site, utile plus tard."]),
+            "Ouvrez ce chemin : le portail staff affiche le flag. Il signale aussi que l'identifiant du partage interne traîne dans les ressources du site, utile plus tard."]),
     "02": ("Un fichier peut en cacher un autre : ici une archive ZIP est collée à la fin d'une image PNG.",
            "Le site, puis CyberChef.",
            ["Dans l'espace presse (`/presse`), téléchargez l'affiche officielle.",
@@ -485,15 +540,16 @@ GUIDE = {
     "04": ("La page affiche un profil à partir d'un numéro dans l'URL, sans vérifier que c'est bien le vôtre "
            "(faille IDOR).",
            "Le navigateur.",
-           ["Connectez-vous : vous arrivez sur `/profile/1042`, votre dossard.",
+           ["Sur le site DécaFlop, page du championnat (`/triathlon`), suivez « Accéder à l'Espace athlètes ».",
+            "Connectez-vous avec le lien du dossard 1042 : vous arrivez sur `/profile/1042`, votre dossier.",
             "Changez le numéro dans l'URL pour `1000`, le compte admin.",
             "Le flag est dans l'encadré Jeton d'audit du profil admin."]),
     "05": ("Une connexion en HTTP non chiffré laisse passer l'identifiant et le mot de passe en clair sur le réseau.",
            "Le partage interne, puis CyberChef.",
            ["Dans le partage, dossier Chronométrage puis Captures, téléchargez `timing_booth.pcap`.",
-            "Dans CyberChef, appliquez `Extract Strings` et cherchez la ligne qui commence par `Authorization: Basic` suivie d'un texte.",
+            "Dans CyberChef, appliquez `Extract Strings` et cherchez les lignes qui commencent par `Authorization: Basic` suivies d'un texte. Il y en a plusieurs : gardez celle que le serveur a acceptée (réponse `200 OK`).",
             "Appliquez `From Base64` sur ce texte : vous obtenez `timingop:` suivi du flag. Le flag est la partie après le deux-points.",
-            "Variante dans le terminal d'équipe : `tshark -r timing_booth.pcap -Y http.authbasic -T fields -e http.authbasic` affiche directement `identifiant:mot de passe`, déjà décodé."]),
+            "Variante dans le terminal d'équipe : `tshark -r timing_booth.pcap -Y http.authbasic -T fields -e http.authbasic` affiche chaque `identifiant:mot de passe` déjà décodé ; gardez celui que le serveur a accepté."]),
     "06": ("Le formulaire de connexion insère directement votre saisie dans une requête SQL, "
            "on peut donc la détourner (injection SQL).",
            "Le navigateur.",
@@ -507,6 +563,21 @@ GUIDE = {
             "Dans CyberChef, appliquez `Extract Files` : l'image PNG cachée est détectée et extraite.",
             "Ouvrez l'image PNG extraite : le flag y est écrit.",
             "Variante dans le terminal d'équipe : `fls -rd referee_usb.img` liste les fichiers supprimés, puis `icat referee_usb.img <numéro> > rotation.png` récupère le PNG."]),
+    "08": ("Un équipement qui n'a rien à faire sur un réseau se repère à son adresse MAC et à son trafic en clair.",
+           "Le partage interne, puis le terminal de l'équipe (`unzip`, `tshark`) ou CyberChef.",
+           ["Dans le partage, dossier Réseau puis Captures terrain, téléchargez `phantom_signal.zip` "
+            "et décompressez-la avec le mot de passe indiqué dans la description du fichier.",
+            "Dans la capture, filtrez le trafic HTTP et repérez la requête `POST` vers `/sap/gw/register`.",
+            "La machine qui émet cette requête est l'intrus : notez son adresse MAC et son IP "
+            "(elle apparaît aussi dans une annonce ARP au début de la capture).",
+            "La réponse `200 OK` de la passerelle contient une clé d'enregistrement : c'est le flag."]),
+    "16": ("Un incident se clôt en recoupant les preuves de plusieurs équipes : aucune piste ne suffit seule.",
+           "La salle de crise (War Room), avec ce que les autres équipes ont trouvé.",
+           ["Réunissez les équipes Web, Forensics et SAP : chacune détient une pièce du rapport.",
+            "Identité et heure : audit SAP et photo d'équipe (missions 03, 09). Vecteur : passerelle SAP (missions 09, 14).",
+            "Équipement fantôme : adresse MAC ou IP relevée dans la capture réseau (mission 08).",
+            "Saisissez les quatre champs dans la salle de crise : le flag apparaît quand tout concorde. "
+            "Recopiez-le dans le tableau des scores."]),
     "09": ("Un ancien hachage de mot de passe peut se casser avec une liste de mots. Ici le champ BCODE vaut "
            "le MD5 du mot de passe mis en majuscules.",
            "Le partage interne, puis CyberChef (ou le terminal).",
@@ -543,11 +614,16 @@ GUIDE = {
            ["Ouvrez `/sap/gw/reginfo` : la liste d'accès est vide, tout est autorisé.",
             "Sur la page d'accueil, utilisez le formulaire pour enregistrer un programme (TP) avec un nom quelconque.",
             "La réponse affiche une Clé d'enregistrement : c'est le flag."]),
-    "15": ("Un secret écrit en dur dans le code peut être découpé en morceaux pour échapper à une simple recherche.",
-           "Le partage interne.",
-           ["Dans le partage, Basis SAP puis Développements, ouvrez `ZDFLOP_RESULT_EXPORT.abap`.",
-            "Repérez les variables `lv_a`, `lv_b` et `lv_c` (ignorez `lv_decoy`, un leurre).",
-            "Remettez les morceaux dans l'ordre a puis b puis c : vous obtenez le flag."]),
+    "15": ("Un secret écrit en dur dans le code peut être découpé, mélangé et caché derrière une condition "
+           "pour échapper à une simple recherche.",
+           "Le partage interne, sa Documentation Technique si le code ABAP vous est inconnu, puis CyberChef.",
+           ["Dans le partage, Basis SAP puis Développements, ouvrez `ZDFLOP_RESULT_EXPORT.abap`. "
+            "La note `abap_lisezmoi.txt`, à côté, donne des conseils de lecture.",
+            "Le jeton dépend du système (`sy-sysid`). L'en-tête dit que DFL est la production : le jeton complet "
+            "de la branche hors production est un leurre.",
+            "Dans la branche de production, l'ordre des morceaux est donné par `CONCATENATE lv_k3 lv_k1 lv_k2`.",
+            "`lv_k1` passe d'abord par `FORM normalize`, qui l'inverse avec `reverse( )`. Dans CyberChef, "
+            "appliquez `Reverse` à ce morceau, puis recollez les trois dans l'ordre : vous obtenez le flag."]),
 }
 
 
@@ -647,7 +723,7 @@ def contacts():
         ("Support IT", "Astreinte IT", "300", "Accès aux systèmes de l'événement"),
         ("Chronométrage", "Cabine de chronométrage", "231", "Wi-Fi staff, temps intermédiaires"),
         ("Arbitrage", "Jury de course", "240", "Clé USB retrouvée dans la cabine"),
-        ("Basis SAP", "Équipe SAP DFlop", "410", "Exports et comptes SAP"),
+        ("Basis SAP", "V. Lindqvist", "410", "Exports ERP, dernière astreinte : nuit du 1er nov."),
         ("Marketing", "Communication DécaFlop", "120", "Affiche officielle"),
     ]]
     return html(layout("Contacts",
