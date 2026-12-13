@@ -26,7 +26,8 @@ tok() { head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n' | cut -c1-"${1:-12}"
 # secret survive a flag rotation: read them from the old .env first.
 keep() { [[ -f "$ENV_FILE" ]] && grep -E "^$1=" "$ENV_FILE" | tail -1 || true; }
 KEEP_TOKEN=$(keep CTFD_TOKEN); KEEP_HOST=$(keep CTF_HOST); KEEP_URL=$(keep SCOREBOARD_URL)
-KEEP_SECRET=$(keep CTFD_SECRET_KEY)
+KEEP_SECRET=$(keep CTFD_SECRET_KEY); KEEP_ADMIN=$(keep CTFD_ADMIN_PASSWORD)
+KEEP_PLAYERS=$(keep CTFD_PLAYERS); KEEP_NAMES=$(keep CTFD_PLAYER_NAMES)
 # Optional online hosting (CLOUDFLARE.md): survive a rotation too.
 KEEP_TUNNEL=$(keep TUNNEL_TOKEN); KEEP_DOMAIN=$(keep CTF_DOMAIN); KEEP_BIND=$(keep BIND_ADDR)
 
@@ -71,6 +72,9 @@ SABOTEUR_NAME=viktor_lindqvist
 
 # CTFd session key (kept across rotations)
 ${KEEP_SECRET:-CTFD_SECRET_KEY=$(tok 32)}
+${KEEP_ADMIN:-CTFD_ADMIN_PASSWORD=$(tok 20)}
+${KEEP_PLAYERS:-CTFD_PLAYERS=7}
+${KEEP_NAMES:-# CTFD_PLAYER_NAMES=alice,bob,carla}
 
 # CTFd admin token for scripts/ctfd-setup.py (CTFd: Settings > Access Tokens)
 ${KEEP_TOKEN:-# CTFD_TOKEN=ctfd_...}
@@ -91,5 +95,5 @@ echo
 echo "Next:"
 echo "  1) docker compose up -d --build        # start web + SAP challenges"
 echo "  2) ./scripts/build-handouts.sh         # build forensics/stego files"
-echo "  3) CTFD_TOKEN=... python3 scripts/ctfd-setup.py   # load the challenges into CTFd"
+echo "  3) python3 scripts/ctfd-setup.py       # sets up CTFd, loads the challenges, creates the player accounts"
 echo "     (handouts are served by the share :8020 and the shop :8001 automatically)"

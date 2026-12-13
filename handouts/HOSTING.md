@@ -39,7 +39,7 @@ cd biathlon-
 ./scripts/gen-flags.sh
 docker compose up -d --build
 ./scripts/build-handouts.sh
-# then the scoreboard: see scoreboard/README.md (setup wizard + ctfd-setup.py)
+# then the scoreboard: python3 scripts/ctfd-setup.py --host <PiIP>  (sets CTFd up, see scoreboard/README.md)
 ```
 
 > Build the images **once while you still have internet** (the base
@@ -276,7 +276,7 @@ Run through this once, ideally the day before:
 - [ ] From a second device on the travel router, open
       `http://<PiIP>:8080`: 14 missions, every "Accès" link reaches its live
       service (site, share or challenge)
-- [ ] CTFd at `:8000`: setup wizard done (Users mode, solo), `ctfd-setup.py`
+- [ ] CTFd at `:8000`: `ctfd-setup.py` did the setup (English, Users mode, solo) and
       loaded the 14 challenges; a test player can register, submit a flag and
       unlock a hint
 - [ ] Terminal at `:8091`: log in with a test pseudo, create a file, close the

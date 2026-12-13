@@ -84,9 +84,10 @@ docker compose up -d --build
 # 3) build the forensics / stego / SAP handout files -> handouts/dist/
 ./scripts/build-handouts.sh
 
-# 4) scoreboard: finish CTFd's setup wizard at http://<PiIP>:8000 (mode "Users": solo),
-#    put CTFD_TOKEN + CTF_HOST in .env, then load the challenges:
-python3 scripts/ctfd-setup.py
+# 4) scoreboard: set up CTFd (no browser wizard: the script fills it in, in English,
+#    and saves the admin token in .env), load the challenges and create the player
+#    accounts (CTFD_PLAYERS in .env; list for the cards in WRITEUPS/ctfd-comptes.txt):
+python3 scripts/ctfd-setup.py --host <PiIP>
 ```
 
 **Players only need one address: `http://<PiIP>:8080`.**
@@ -185,7 +186,7 @@ python3 scripts/ctfd-setup.py  # push the new flags to CTFd
 The last line pushes the new flags to CTFd; player accounts and scores are
 kept, and so are the players' terminal spaces (logins, files, sessions). To
 wipe them too before a new event, use `docker compose down -v` (it deletes the
-`ctfd-data` and `toolbox-data` volumes) and redo CTFd's setup wizard.
+`ctfd-data` and `toolbox-data` volumes); the next `ctfd-setup.py` sets CTFd up again by itself.
 
 ---
 

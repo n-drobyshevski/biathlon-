@@ -13,30 +13,39 @@ Pull the images once while you still have internet.
 
 **One-time setup (≈5 minutes):**
 
-1. Open `http://<PiIP>:8000` and complete the setup wizard: event name, **user
-   mode "Users"** (solo), your admin account. Leave registration open so
-   players can sign up themselves. (`ctfd-setup.py` below switches CTFd to
-   "Users" anyway if you picked "Teams" and no team exists yet; pass
-   `--user-mode teams` to keep team play.)
-2. In CTFd, open **Settings → Access Tokens** (your admin profile) and generate
-   a token. Put it in `.env`, with the address players use:
+1. Put the address players use in `.env` (or pass `--host`):
    ```
-   CTFD_TOKEN=ctfd_...
    CTF_HOST=192.168.8.2
    ```
-3. Load the challenges:
+2. Set CTFd up and load the challenges, in one command:
    ```bash
    python3 scripts/ctfd-setup.py
    ```
-   It reads every `challenges/*/README.md` and creates the 14 challenges with
+   On a fresh CTFd there is **no browser wizard**: the script fills it in with
+   presets (event name, **user mode "Users"** = solo, challenges visible only
+   when logged in, registration open, no e-mail checks, no share buttons),
+   creates the admin account `admin` with the password `CTFD_ADMIN_PASSWORD`
+   from `.env` (made by `gen-flags.sh`), then creates an admin API token and
+   saves it as `CTFD_TOKEN` in `.env`. Override any preset in `.env`:
+   `CTFD_NAME`, `CTFD_DESCRIPTION`, `CTFD_ADMIN_NAME`, `CTFD_ADMIN_EMAIL`,
+   `CTFD_REGISTRATION` (`public`/`private`), `CTFD_START` / `CTFD_END`.
+   Pass `--user-mode teams` to keep team play.
+   It reads every `challenges/*/README.md` and creates the 16 challenges with
    category, points, description (with the connection link and download links
    to the cellule de crise), the flag from `.env` and the hints with their
-   costs. It also sets CTFd's default language to French (`--locale` to change).
+   costs. It also sets CTFd's default language to English (`--locale fr` for French).
    Add `--dry-run` to see what it would do without touching CTFd.
 
-**Accounts made in advance (recommended, no e-mail form for players):**
-CTFd's sign-up form insists on an e-mail. Skip it: create the players' accounts
-yourself, with easy passwords, and hand each player a card.
+**Accounts made in advance (default, no e-mail form for players):**
+CTFd's sign-up form insists on an e-mail. Skip it: `ctfd-setup.py` creates the
+players' accounts itself, with easy passwords, closes the public sign-up, and
+you hand each player a card. It follows `.env` (written by `gen-flags.sh`):
+```
+CTFD_PLAYERS=7                    # player01..player07 (6 + a spare), 0 = none
+# CTFD_PLAYER_NAMES=alice,bob     # named accounts instead / as well
+# CTFD_TEST_ACCOUNT=0             # no hidden "test" account
+```
+`--no-accounts` skips this step for one run. The same can be done by hand:
 ```bash
 python3 scripts/ctfd-users.py --count 7 --test --close-registration
 # or by name:  python3 scripts/ctfd-users.py alice bob carla --test

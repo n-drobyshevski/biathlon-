@@ -19,8 +19,13 @@ Account mode: players play solo by default (CTFd "users" mode, one account per
 player, own score and hints). The script switches CTFd to it if no team exists
 yet; --user-mode teams keeps team play.
 
-Usage (on the Pi, after finishing the CTFd setup wizard in a browser):
+Usage (on the Pi, once the stack is up):
     python3 scripts/ctfd-setup.py --host 192.168.8.2
+
+First run on a fresh CTFd (no CTFD_TOKEN in .env): the script fills in CTFd's
+setup wizard itself (presets in SETUP_PRESETS, admin password from
+CTFD_ADMIN_PASSWORD), creates an admin API token and saves it as CTFD_TOKEN in
+.env. CTFd's interface language defaults to English (--locale to change it).
 
 Online (Cloudflare Tunnel, see CLOUDFLARE.md): pass the base domain instead.
 Every **Connect:** line becomes that challenge's own subdomain
@@ -33,9 +38,16 @@ port online, so reach it on its container IP:
         $(docker compose -f docker-compose.yml -f docker-compose.cloudflare.yml ps -q ctfd)):8000 \
     python3 scripts/ctfd-setup.py --base-domain ctf.example.com
 
-Needs in .env:
-    CTFD_TOKEN=ctfd_...        admin access token (CTFd: Settings > Access Tokens)
+In .env (written by gen-flags.sh and by the first run):
+    CTFD_ADMIN_PASSWORD=...    admin password used by the automatic setup
+    CTFD_TOKEN=ctfd_...        admin access token (created on first run)
 Optional:
+    CTFD_ADMIN_NAME / CTFD_ADMIN_EMAIL, CTFD_NAME, CTFD_DESCRIPTION,
+    CTFD_REGISTRATION (public|private), CTFD_START / CTFD_END   setup presets
+    CTFD_PLAYERS=7             create player01..player07 + a hidden "test" account,
+                               close the sign-up, list in WRITEUPS/ctfd-comptes.txt
+    CTFD_PLAYER_NAMES=alice,bob   named accounts instead of / as well as numbered ones
+    CTFD_TEST_ACCOUNT=0        no hidden "test" account
     CTFD_URL=http://localhost:8000
     CTF_HOST=192.168.8.2       instead of --host
     CTF_DOMAIN=ctf.example.com instead of --base-domain (online mode)
@@ -44,10 +56,13 @@ CTFD_URL may also come from the shell environment.
 Standard library only, so it runs with the Pi's system python3.
 """
 import argparse
+import http.cookiejar
 import json
 import os
 import re
+import secrets
 import sys
+import urllib.parse
 import urllib.error
 import urllib.request
 
@@ -159,17 +174,147 @@ def ensure_user_mode(api, mode):
     print(f"CTFd account mode switched from '{current}' to '{mode}'.")
 
 
+# ---------------------------------------------------------------- first run
+# CTFd has no switch to skip its setup wizard, but the wizard is one form POST
+# (CTFd/views.py: setup) guarded by the session nonce. So on a fresh CTFd this
+# script fills it in with the presets below, stays logged in as the new admin,
+# creates an API token and saves it in .env: no browser step at all.
+# Every preset can be overridden in .env.
+SETUP_PRESETS = {
+    "ctf_name": ("CTFD_NAME", "Opération Dernière Transition"),
+    "ctf_description": ("CTFD_DESCRIPTION", "DécaFlop CTF: find who rigged the race."),
+    "challenge_visibility": ("CTFD_CHALLENGE_VISIBILITY", "private"),       # log in to see challenges
+    "account_visibility": ("CTFD_ACCOUNT_VISIBILITY", "public"),
+    "score_visibility": ("CTFD_SCORE_VISIBILITY", "public"),
+    "registration_visibility": ("CTFD_REGISTRATION", "public"),             # ctfd-users.py --close-registration closes it
+    "verify_emails": (None, "false"),                                       # offline: no mail server
+    "social_shares": (None, "false"),                                       # offline: no share buttons
+    "ctf_theme": (None, "core"),
+    "start": ("CTFD_START", ""),                                            # optional, e.g. 2026-12-18T09:00:00Z
+    "end": ("CTFD_END", ""),
+}
+NONCE_FIELD_RE = re.compile(r'<input[^>]*name="nonce"[^>]*value="([^"]+)"|<input[^>]*value="([^"]+)"[^>]*name="nonce"')
+NONCE_JS_RE = re.compile(r"'csrfNonce':\s*\"([0-9a-f]+)\"")
+
+
+def set_env_value(path, key, value):
+    """Set KEY=value in .env: replace the line (or its commented placeholder), else append."""
+    lines = open(path, encoding="utf-8").read().splitlines() if os.path.exists(path) else []
+    pat = re.compile(rf"^#?\s*{re.escape(key)}=")
+    for i, line in enumerate(lines):
+        if pat.match(line):
+            lines[i] = f"{key}={value}"
+            break
+    else:
+        lines.append(f"{key}={value}")
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+def bootstrap_ctfd(url, env, env_path, user_mode):
+    """On a fresh CTFd (setup wizard still open), run the wizard and return a new
+    admin API token. Returns None when CTFd is already set up."""
+    url = url.rstrip("/")
+    jar = http.cookiejar.CookieJar()
+    web = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+
+    def fetch(path, data=None, headers=None):
+        req = urllib.request.Request(url + path, data=data, headers=headers or {})
+        try:
+            with web.open(req, timeout=30) as resp:
+                return resp.geturl(), resp.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            raise SystemExit(f"CTFd {path} failed: HTTP {e.code} {e.read()[:300]!r}")
+        except urllib.error.URLError as e:
+            raise SystemExit(f"Cannot reach CTFd at {url}: {e.reason}. Is the stack up (docker compose ps)?")
+
+    final, page = fetch("/setup")
+    if not urllib.parse.urlparse(final).path.startswith("/setup"):
+        return None                                    # already set up: keep the token in .env
+    m = NONCE_FIELD_RE.search(page)
+    if not m:
+        raise SystemExit("Could not read the CTFd setup form (no nonce). Finish the wizard in a browser instead.")
+    nonce = m.group(1) or m.group(2)
+
+    admin_name = env.get("CTFD_ADMIN_NAME") or "admin"
+    admin_email = env.get("CTFD_ADMIN_EMAIL") or "admin@decaflop.example"
+    password = env.get("CTFD_ADMIN_PASSWORD")
+    if not password:                                   # .env made before this option existed
+        password = secrets.token_urlsafe(15)
+        set_env_value(env_path, "CTFD_ADMIN_PASSWORD", password)
+    form = {"nonce": nonce, "user_mode": user_mode,
+            "name": admin_name, "email": admin_email, "password": password}
+    for field, (key, default) in SETUP_PRESETS.items():
+        form[field] = (env.get(key) if key else None) or default
+    final, page = fetch("/setup", data=urllib.parse.urlencode(form).encode(),
+                        headers={"Content-Type": "application/x-www-form-urlencoded"})
+    if urllib.parse.urlparse(final).path.startswith("/setup"):
+        errs = re.findall(r'role="alert"[^>]*>\s*(?:<[^>]+>\s*)*([^<]+)', page)
+        raise SystemExit("CTFd refused the setup: " + ("; ".join(e.strip() for e in errs) or "unknown error"))
+    print(f"CTFd setup done: '{form['ctf_name']}', admin '{admin_name}' "
+          f"(password: CTFD_ADMIN_PASSWORD in .env).")
+
+    # login_user() issued a new session nonce: read it back, then create the token.
+    _, page = fetch("/admin/config")
+    m = NONCE_JS_RE.search(page)
+    if not m:
+        raise SystemExit("Setup done, but the admin session nonce was not found. Create a token in CTFd "
+                         "(Settings > Access Tokens), put CTFD_TOKEN=... in .env and re-run.")
+    _, body = fetch("/api/v1/tokens", data=json.dumps({"description": "ctfd-setup.py"}).encode(),
+                    headers={"Content-Type": "application/json", "CSRF-Token": m.group(1)})
+    token = (json.loads(body).get("data") or {}).get("value")
+    if not token:
+        raise SystemExit(f"Setup done, but CTFd did not return a token: {body[:300]}")
+    set_env_value(env_path, "CTFD_TOKEN", token)
+    print("Admin API token created and saved as CTFD_TOKEN in .env.")
+    return token
+
+
+# ------------------------------------------------------------ player accounts
+# Option "cards": with CTFD_PLAYERS (and/or CTFD_PLAYER_NAMES) in .env, the same
+# run creates the players' accounts (ctfd-users.py, easy passwords), closes the
+# public sign-up and writes the pseudo/password list for the cards. Re-running is
+# safe: existing accounts are left as they are and keep the password noted in the
+# list. gen-flags.sh puts CTFD_PLAYERS=7 in .env (6 players + a spare).
+def create_player_accounts(url, token, env, host, domain):
+    names = [n for n in re.split(r"[,\s]+", env.get("CTFD_PLAYER_NAMES", "")) if n]
+    try:
+        count = int(env.get("CTFD_PLAYERS") or 0)
+    except ValueError:
+        raise SystemExit("CTFD_PLAYERS in .env must be a number (e.g. CTFD_PLAYERS=7).")
+    if not names and not count:
+        return
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ctfd_users", os.path.join(ROOT, "scripts", "ctfd-users.py"))
+    users = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(users)
+    test = (env.get("CTFD_TEST_ACCOUNT") or "1") != "0"
+    rows = users.plan(names, count, test)
+    print(f"\nPlayer accounts ({len(rows)}):")
+    results = users.apply(users.CTFd(url, token), rows)
+    for name, pw, status in results:
+        print(f"  {name:<20} {pw or '-':<22} {status}")
+    users.CTFd(url, token).call("PATCH", "/configs", {"registration_visibility": "private"})
+    print("CTFd sign-up form closed: only these accounts can play.")
+    out = os.path.join(ROOT, "WRITEUPS", "ctfd-comptes.txt")
+    board = "" if domain else (f"http://{host}:8000" if host else "")
+    users.write_list(out, results, board)
+    print(f"Cards: pseudo / password list in {os.path.relpath(out, ROOT)} (git-ignored).")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", help="address players use to reach the Pi (e.g. 192.168.8.2)")
     ap.add_argument("--base-domain", help="online mode (Cloudflare Tunnel): base domain of the lab "
                                           "subdomains, e.g. ctf.example.com (or CTF_DOMAIN in .env)")
     ap.add_argument("--env", default=os.path.join(ROOT, ".env"))
-    ap.add_argument("--locale", default="fr", help="CTFd default interface language (default: fr)")
+    ap.add_argument("--locale", default="en", help="CTFd default interface language: en, fr, ... (default: en)")
     ap.add_argument("--ids-file", default=os.path.join(ROOT, "handouts", "dist", "ctfd_ids.json"),
                     help="where to write the challenge ids for the hub's deep links")
     ap.add_argument("--user-mode", choices=("users", "teams"), default="users",
                     help="CTFd account mode (default: users = everyone plays solo)")
+    ap.add_argument("--no-accounts", action="store_true",
+                    help="skip the player accounts even if CTFD_PLAYERS is set in .env")
     ap.add_argument("--dry-run", action="store_true", help="parse and print, change nothing")
     ap.add_argument("--unlock-gate", action="store_true",
                     help="make challenge 01's credentials hint free (cost 0), then exit; run it ~45 min "
@@ -209,15 +354,20 @@ def main():
     missing = [c["num"] for c in challenges if not c["flag"]]
     if missing:
         raise SystemExit(f"No flag in {args.env} for: {', '.join(missing)}. Run ./scripts/gen-flags.sh first.")
-    token = env.get("CTFD_TOKEN") or os.environ.get("CTFD_TOKEN")
+    ctfd_url = env.get("CTFD_URL") or os.environ.get("CTFD_URL") or "http://localhost:8000"
+    # A fresh CTFd (first run, or after `docker compose down -v`) gets its setup
+    # wizard done here, which also replaces a stale CTFD_TOKEN left in .env.
+    token = bootstrap_ctfd(ctfd_url, env, args.env, args.user_mode) \
+        or env.get("CTFD_TOKEN") or os.environ.get("CTFD_TOKEN")
     if not token:
-        raise SystemExit("Set CTFD_TOKEN in .env (CTFd admin: Settings > Access Tokens).")
+        raise SystemExit("CTFd is already set up but .env has no CTFD_TOKEN. Create one in CTFd "
+                         "(admin: Settings > Access Tokens), put CTFD_TOKEN=... in .env, re-run.")
     if domain:
         print(f"Online mode: Connect links on the subdomains of {domain}.")
     elif not host:
         print("Note: no --host given; descriptions will say <CTF-HOST> and skip download links.")
 
-    api = CTFd(env.get("CTFD_URL") or os.environ.get("CTFD_URL") or "http://localhost:8000", token)
+    api = CTFd(ctfd_url, token)
     ensure_user_mode(api, args.user_mode)
 
 
@@ -296,6 +446,8 @@ def main():
     if args.locale:
         api.call("PATCH", "/configs", {"default_locale": args.locale})
         print(f"Default CTFd language set to '{args.locale}'.")
+    if not args.no_accounts:
+        create_player_accounts(api.url, token, env, host, domain)
     print(f"\nDone: {len(challenges)} challenges in CTFd at {api.url}")
 
 

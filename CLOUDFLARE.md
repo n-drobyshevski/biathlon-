@@ -270,8 +270,9 @@ locked-down network like that usually blocks 7844 anyway; see Cloudflare's
 The overlay refuses to start if `TUNNEL_TOKEN` or `CTF_DOMAIN` is missing from
 `.env`.
 
-Load the challenges into CTFd with online links. Finish the CTFd setup wizard
-at `https://ctfd.<domain>` first. Online, CTFd publishes no host port, so the
+Load the challenges into CTFd with online links (on a fresh CTFd the script also
+does the setup wizard for you, so nobody else can claim the admin account through
+`https://ctfd.<domain>`). Online, CTFd publishes no host port, so the
 script talks to its container IP (the host can reach it; containers cannot
 reach the host's LAN):
 
