@@ -35,15 +35,15 @@ enough for 6 people to split up and work in parallel.
 
 | # | Title | Category | Difficulty | Pts | Type |
 |---|-------|----------|-----------|-----|------|
-| 01 | The Sponsor's Secret | Web | Easy | 50 | live (`:8001`) |
-| 02 | Share Everywhere | Forensics/Stego | Easy | 50 | live (`:8001`) |
-| 03 | In Transition | Forensics | Easy | 75 | live (`:8001`) |
-| 04 | Not Your Profile | Web (IDOR) | Medium | 100 | live (`:8004`) |
-| 05 | The Timing Booth | Forensics (pcap) | Medium | 100 | handout |
-| 06 | Results Admin | Web (SQLi) | Medium | 125 | live (`:8006`) |
-| 07 | The Referee's USB | Forensics (carving) | Medium | 125 | handout |
+| 01 | Le secret du sponsor | Web | Easy | 50 | live (`:8001`) |
+| 02 | Partagez partout | Forensics/Stego | Easy | 50 | live (`:8001`) |
+| 03 | En transition | Forensics | Easy | 75 | live (`:8001`) |
+| 04 | Pas votre profil | Web (IDOR) | Medium | 100 | live (`:8004`) |
+| 05 | La cabine de chronométrage | Forensics (pcap) | Medium | 100 | handout |
+| 06 | Admin résultats | Web (SQLi) | Medium | 125 | live (`:8006`) |
+| 07 | La clé USB de l'arbitre | Forensics (carving) | Medium | 125 | handout |
 | 08 | Le Signal Fantôme | Forensics (network) | Medium | 125 | handout |
-| 09 | Who Rigged the Race? 🏁 | **SAP** | **Hard** | 250 | handout (finale) |
+| 09 | Qui a truqué la course ? 🏁 | **SAP** | **Hard** | 250 | handout (finale) |
 
 The finale (09) closes the sabotage story. Missions **10–15** are an optional
 **audit complémentaire** — a deeper security sweep of DécaFlop's systems; they
@@ -51,12 +51,12 @@ are independent of the main trail.
 
 | # | Title | Category | Difficulty | Pts | Type |
 |---|-------|----------|-----------|-----|------|
-| 10 | Forged Credentials | Web (JWT) | **Hard** | 175 | live (`:8010`) |
-| 11 | Deleted, Not Gone | Web (.git) | **Hard** | 150 | live (`:8011`) |
-| 12 | Print Your Own | Web (SSTI) | **Hard** | 175 | live (`:8012`) |
-| 13 | Saved for Convenience | **SAP** | Easy | 75 | handout |
-| 14 | The Open Gateway | **SAP** | Medium | 150 | live (`:8014`) |
-| 15 | Hardcoded | **SAP** | Medium | 150 | handout |
+| 10 | Identifiants forgés | Web (JWT) | **Hard** | 175 | live (`:8010`) |
+| 11 | Supprimé, pas effacé | Web (.git) | **Hard** | 150 | live (`:8011`) |
+| 12 | Imprimez le vôtre | Web (SSTI) | **Hard** | 175 | live (`:8012`) |
+| 13 | Enregistré par confort | **SAP** | Easy | 75 | handout |
+| 14 | Le gateway ouvert | **SAP** | Medium | 150 | live (`:8014`) |
+| 15 | En dur | **SAP** | Medium | 150 | handout |
 | 16 | Rapport d'Incident Final | **Synthèse** (team) | Final | 300 | live (`:8099`, War Room) |
 
 **16 challenges** · 4 easy · 7 medium · 4 hard · 1 final (team). Total **2175 pts**.
@@ -84,7 +84,7 @@ docker compose up -d --build
 # 3) build the forensics / stego / SAP handout files -> handouts/dist/
 ./scripts/build-handouts.sh
 
-# 4) scoreboard: set up CTFd (no browser wizard: the script fills it in, in English,
+# 4) scoreboard: set up CTFd (no browser wizard: the script fills it in, in French,
 #    and saves the admin token in .env), load the challenges and create the player
 #    accounts (CTFD_PLAYERS in .env; list for the cards in WRITEUPS/ctfd-comptes.txt):
 python3 scripts/ctfd-setup.py --host <PiIP>

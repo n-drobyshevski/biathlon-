@@ -33,7 +33,9 @@ Pull the images once while you still have internet.
    It reads every `challenges/*/README.md` and creates the 16 challenges with
    category, points, description (with the connection link and download links
    to the cellule de crise), the flag from `.env` and the hints with their
-   costs. It also sets CTFd's default language to English (`--locale fr` for French).
+   costs. It also sets CTFd's default language to French (`--locale en` for English).
+   Names, texts and hints are in French and match the hub's mission list; a CTFd
+   loaded with the old English names is renamed in place (no duplicates).
    Add `--dry-run` to see what it would do without touching CTFd.
 
 **Accounts made in advance (default, no e-mail form for players):**
@@ -94,20 +96,20 @@ extra RAM.
 
 | # | Challenge | Pts |
 |---|-----------|-----|
-| 01 | The Sponsor's Secret | 50 |
-| 02 | Share Everywhere | 50 |
-| 03 | In Transition | 75 |
-| 04 | Not Your Profile | 100 |
-| 05 | The Timing Booth | 100 |
-| 06 | Results Admin | 125 |
-| 07 | The Referee's USB | 125 |
-| 09 | Who Rigged the Race? | 250 |
-| 10 | Forged Credentials | 175 |
-| 11 | Deleted, Not Gone | 150 |
-| 12 | Print Your Own | 175 |
-| 13 | Saved for Convenience | 75 |
-| 14 | The Open Gateway | 150 |
-| 15 | Hardcoded | 150 |
+| 01 | Le secret du sponsor | 50 |
+| 02 | Partagez partout | 50 |
+| 03 | En transition | 75 |
+| 04 | Pas votre profil | 100 |
+| 05 | La cabine de chronométrage | 100 |
+| 06 | Admin résultats | 125 |
+| 07 | La clé USB de l'arbitre | 125 |
+| 09 | Qui a truqué la course ? | 250 |
+| 10 | Identifiants forgés | 175 |
+| 11 | Supprimé, pas effacé | 150 |
+| 12 | Imprimez le vôtre | 175 |
+| 13 | Enregistré par confort | 75 |
+| 14 | Le gateway ouvert | 150 |
+| 15 | En dur | 150 |
 
 Hints and their point costs are listed in each challenge's `README.md`.
 (`scripts/ctfd-setup.py` loads all of this automatically.)

@@ -1,16 +1,15 @@
-# 02 · Share Everywhere — `Forensics / Stego` · Easy · 50 pts
+# 02 · Partagez partout — `Stégano` · Facile · 50 pts
 
-> DécaFlop's marketing team published the official race poster on the sponsor's
-> website and asked everyone to "share it everywhere!" The poster looks normal.
-> It is a little heavier than a poster should be, though.
+> Le marketing de DécaFlop a publié l'affiche officielle de la course sur le site
+> du sponsor et demande à tout le monde de la « partager partout ! ». L'affiche a
+> l'air normale. Elle est quand même un peu lourde pour une simple affiche.
 
-**Connect:** `http://<CTF-HOST>:8001`
+**Connexion :** `http://<CTF-HOST>:8001`
 
-The poster is published in DécaFlop's press area ("Espace presse"). Download
-it — then notice that something is tacked onto the end of the image. Pull it
-out.
+L'affiche est publiée dans l'espace presse de DécaFlop (« Espace presse »).
+Téléchargez-la : quelque chose est collé à la fin de l'image. Extrayez-le.
 
-**Flag format:** `TRIATHLON{...}`
+**Format du flag :** `TRIATHLON{...}`
 
-<details><summary>Hint 1 (−10)</summary>A PNG ends at its <code>IEND</code> chunk. What if there are more bytes after it? <code>pngcheck -v</code> tells you.</details>
-<details><summary>Hint 2 (−20)</summary>Try <code>unzip decaflop_poster.png</code> or <code>binwalk</code>.</details>
+<details><summary>Indice 1 (−10)</summary>Un PNG se termine à son bloc <code>IEND</code>. Et s'il reste des octets après ? <code>pngcheck -v</code> vous le dira.</details>
+<details><summary>Indice 2 (−20)</summary>Essayez <code>unzip decaflop_poster.png</code> ou <code>binwalk</code>.</details>

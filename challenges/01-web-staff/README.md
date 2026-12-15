@@ -1,18 +1,18 @@
-# 01 · The Sponsor's Secret — `Web` · Easy · 50 pts
+# 01 · Le secret du sponsor — `Web` · Facile · 50 pts
 
-> DécaFlop, the championship's title sponsor, swears their website has nothing
-> to hide. The crew mentioned an "internal area" though. Funny — for something
-> internal, they sure told the search engines about it.
+> DécaFlop, sponsor titre du championnat, jure que son site n'a rien à cacher.
+> L'équipe a pourtant parlé d'un « espace interne ». Pour un truc interne, ils
+> l'ont drôlement bien signalé aux moteurs de recherche.
 
-**Connect:** `http://<CTF-HOST>:8001`
+**Connexion :** `http://<CTF-HOST>:8001`
 
-Find the staff portal and read the flag.
+Trouvez le portail du staff et lisez le flag.
 
-**Flag format:** `TRIATHLON{...}`
+**Format du flag :** `TRIATHLON{...}`
 
-<details><summary>Hint 1 (−0)</summary>Regardez le fichier robots.txt et le code source JavaScript de la page.</details>
-<details><summary>Hint 2 (−10)</summary>What file do crawlers read before indexing a site?</details>
-<details><summary>Hint 3 (−20)</summary>Visit <code>/robots.txt</code> and go to the path it tries to hide.</details>
-<details><summary>Hint 4 (−50)</summary>Indice : Un post-it sur le moniteur de l'accueil indique les identifiants du portail interne : `{{SHARE_USER}} / {{SHARE_PASSWORD}}`. Utilisez-les pour accéder à l'Intranet DécaFlop.</details>
+<details><summary>Indice 1 (−0)</summary>Regardez le fichier robots.txt et le code source JavaScript de la page.</details>
+<details><summary>Indice 2 (−10)</summary>Quel fichier les robots d'indexation lisent-ils avant de parcourir un site ?</details>
+<details><summary>Indice 3 (−20)</summary>Ouvrez <code>/robots.txt</code> et allez au chemin qu'il essaie de cacher.</details>
+<details><summary>Indice 4 (−50)</summary>Un post-it sur le moniteur de l'accueil indique les identifiants du portail interne : `{{SHARE_USER}} / {{SHARE_PASSWORD}}`. Utilisez-les pour accéder à l'Intranet DécaFlop.</details>
 <!-- Hint 4 is the soft-gate safety net (organisers: make it free after 45 min with
      `python3 scripts/ctfd-setup.py --unlock-gate`). {{SHARE_*}} are filled from .env. -->

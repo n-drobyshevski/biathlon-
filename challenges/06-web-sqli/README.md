@@ -1,15 +1,15 @@
-# 06 · Results Admin — `Web` · Medium · 125 pts
+# 06 · Admin résultats — `Web` · Moyen · 125 pts
 
-> The official results are pushed through the DécaFlop Results Admin login.
-> "Authorized crew only," it says. The login form was clearly written in a
-> hurry the night before the race.
+> Les résultats officiels sont publiés via la page de connexion « Admin résultats »
+> de DécaFlop. « Réservé au staff autorisé », dit la page. Le formulaire de
+> connexion a visiblement été écrit à la hâte la veille de la course.
 
-**Connect:** `http://<CTF-HOST>:8006`
+**Connexion :** `http://<CTF-HOST>:8006`
 
-Get in without valid credentials. The flag is on the dashboard, along with a
-pointer to where the *real* results live.
+Entrez sans identifiants valides. Le flag est sur le tableau de bord, avec une
+piste vers l'endroit où se trouvent les *vrais* résultats.
 
-**Flag format:** `TRIATHLON{...}`
+**Format du flag :** `TRIATHLON{...}`
 
-<details><summary>Hint 1 (−15)</summary>What happens if you put a single quote <code>'</code> in the username?</details>
-<details><summary>Hint 2 (−30)</summary>Classic SQL injection auth bypass. Try username <code>' OR '1'='1' -- </code> (note the trailing space) and any password.</details>
+<details><summary>Indice 1 (−15)</summary>Que se passe-t-il si vous mettez une apostrophe <code>'</code> dans le nom d'utilisateur ?</details>
+<details><summary>Indice 2 (−30)</summary>Contournement d'authentification classique par injection SQL. Essayez le nom d'utilisateur <code>' OR '1'='1' -- </code> (avec l'espace final) et n'importe quel mot de passe.</details>

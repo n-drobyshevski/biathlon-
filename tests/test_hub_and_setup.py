@@ -274,3 +274,60 @@ def test_stuck_point_hints_and_costs():
         path = next((ROOT / "challenges").glob(f"{num}-*/README.md"))
         assert [h["title"] for h in mod.parse_readme(str(path), "x")["hints"]] == \
                [f"Indice {i}" for i in range(1, len(hints(num)) + 1)]
+
+
+# ------------------------------------------------- CTFd and hub speak French alike
+def test_ctfd_challenges_match_the_hub_in_french(hub_module):
+    """What CTFd shows (from the READMEs) is the hub's French mission list:
+    same name, category and points; French labels; French interface."""
+    mod = _load_ctfd_setup()
+    hub = {m[0]: m for m in hub_module.MISSIONS}
+    readmes = sorted((ROOT / "challenges").glob("*/README.md"))
+    assert sorted(p.parent.name[:2] for p in readmes) == sorted(hub)
+    for path in readmes:
+        text = path.read_text()
+        ch = mod.parse_readme(str(path), "x")
+        num, name, category, _level, value = hub[ch["num"]][:5]
+        assert (ch["name"], ch["category"], ch["value"]) == (name, category, value), path
+        assert ch["connection_info"], path                                   # **Connexion :** parsed
+        assert "**Format du flag :**" in text, path
+        for english in ("**Connect:**", "**Flag format:**", "<summary>Hint ", " · Easy ", " · Medium ", " · Hard "):
+            assert english not in text, (path, english)
+        assert all(h["title"].startswith("Indice ") for h in ch["hints"]), path
+    src = (ROOT / "scripts" / "ctfd-setup.py").read_text()
+    assert 'ap.add_argument("--locale", default="fr"' in src
+
+
+def test_ctfd_setup_renames_old_english_challenges_in_place(tmp_path, monkeypatch):
+    """A CTFd loaded with the English names is updated through the ids file, not duplicated."""
+    mod = _load_ctfd_setup()
+    ids = tmp_path / "ids.json"
+    ids.write_text('{"11": {"id": 7, "name": "Deleted, Not Gone"}}')
+    calls = []
+
+    class FakeAPI:
+        url = "http://ctfd"
+        def __init__(self, *a): pass
+        def call(self, method, path, data=None):
+            calls.append((method, path))
+            if path == "/challenges?view=admin":
+                return [{"id": 7, "name": "Deleted, Not Gone"}]
+            if method == "POST" and path == "/challenges":
+                return {"id": 100 + len(calls)}
+            if path.endswith(("/flags", "/hints")) and method == "GET":
+                return []
+            if path.startswith("/configs/user_mode"):
+                return {"value": "users"}
+            return {}
+
+    env = tmp_path / ".env"
+    env.write_text((ROOT / ".env.example").read_text() + "\nCTFD_TOKEN=x\n")
+    monkeypatch.setattr(mod, "CTFd", FakeAPI)
+    monkeypatch.setattr(mod, "bootstrap_ctfd", lambda *a: None)
+    monkeypatch.setattr(sys, "argv", ["ctfd-setup.py", "--env", str(env), "--ids-file", str(ids),
+                                      "--no-accounts", "--host", "192.168.8.2"])
+    mod.main()
+    assert ("PATCH", "/challenges/7") in calls                     # 11 renamed in place
+    assert sum(1 for c in calls if c == ("POST", "/challenges")) == 15   # the other 15 created
+    import json
+    assert json.loads(ids.read_text())["11"] == {"id": 7, "name": "Supprimé, pas effacé"}

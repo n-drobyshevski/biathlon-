@@ -56,7 +56,7 @@ def test_online_connect_is_the_subdomain(setup_mod, num):
     online = setup_mod.parse_readme(_readme(num), "", DOMAIN)
     offline = setup_mod.parse_readme(_readme(num), "192.168.8.2")
     assert online["connection_info"] == f"https://{SUB[num]}.{DOMAIN}"
-    assert f"**Connect:** `https://{SUB[num]}.{DOMAIN}`" in online["description"]
+    assert f"**Connexion :** `https://{SUB[num]}.{DOMAIN}`" in online["description"]
     assert f"https://hub.{DOMAIN}/#mission-{num}" in online["description"]
     assert "<CTF-HOST>" not in online["description"] and ":80" not in online["description"]
     # title line, points, category and hints are untouched

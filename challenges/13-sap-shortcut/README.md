@@ -1,18 +1,18 @@
-# 13 · Saved for Convenience — `SAP` · Easy · 75 pts
+# 13 · Enregistré par confort — `SAP` · Facile · 75 pts
 
-> On a crew laptop the audit finds a **SAP GUI shortcut** (`.sap`) for the DFlop
-> ERP. Someone ticked "save password" so they wouldn't have to type it. Handy —
-> and readable.
+> Sur un portable de l'équipe, l'audit trouve un **raccourci SAP GUI** (`.sap`)
+> vers le DFlop ERP. Quelqu'un a coché « enregistrer le mot de passe » pour ne
+> plus avoir à le taper. Pratique, et lisible.
 
-**Connect:** `http://<CTF-HOST>:8020` — internal share **Intranet DécaFlop**, folder `IT / Sauvegardes postes / portable-equipe-03` (`dflop_erp.sap`). Credentials: recover them via challenge 01 (hidden on the DécaFlop site).
+**Connexion :** `http://<CTF-HOST>:8020`, partage interne **Intranet DécaFlop**, dossier `IT / Sauvegardes postes / portable-equipe-03` (`dflop_erp.sap`). Identifiants : à retrouver via le défi 01 (cachés sur le site DécaFlop).
 
-Download the shortcut: it has a saved password. Recover it.
+Téléchargez le raccourci : il contient un mot de passe enregistré. Retrouvez-le.
 
-The shortcut points at system **DFL**, client **001** — DécaFlop's production
-ERP. That's the same system behind the USR02 export in challenge 09 and the SAP
-gateway in challenge 14.
+Le raccourci vise le système **DFL**, mandant **001** : l'ERP de production de
+DécaFlop. C'est le même système que celui de l'export USR02 du défi 09 et du
+gateway SAP du défi 14.
 
-**Flag format:** `TRIATHLON{...}`
+**Format du flag :** `TRIATHLON{...}`
 
-<details><summary>Hint 1 (−10)</summary>A <code>.sap</code> shortcut is a plain text file. Open it and look at the <code>Password</code> field.</details>
-<details><summary>Hint 2 (−20)</summary>The saved password is Base64-encoded. Decode it: <code>echo &lt;value&gt; | base64 -d</code>.</details>
+<details><summary>Indice 1 (−10)</summary>Un raccourci <code>.sap</code> est un simple fichier texte. Ouvrez-le et regardez le champ <code>Password</code>.</details>
+<details><summary>Indice 2 (−20)</summary>Le mot de passe enregistré est encodé en Base64. Décodez-le : <code>echo &lt;valeur&gt; | base64 -d</code>.</details>

@@ -3,11 +3,17 @@
 ctfd-setup.py — load the challenges into CTFd from the challenge READMEs.
 
 Creates (or updates, if a challenge with the same name exists) every challenge
-with its category, points, description, connection info (the **Connect:** line —
+with its category, points, description, connection info (the **Connexion :** line —
 every challenge is reached through a live service), flag (from .env) and
 point-costed hints. Safe to re-run, e.g. after ./scripts/gen-flags.sh: flags are
 replaced, hints and texts are updated in place. The hub serves no files any
 more, so descriptions carry no download links.
+
+Everything players see is in French, like the cellule de crise: the README
+titles, texts and hints are French and match the hub's mission list (name,
+category, points), and CTFd's interface language defaults to French. A CTFd
+loaded before the switch (English names) is renamed in place, found through
+the ids file written below, so no challenge is duplicated.
 
 Cross links with the cellule de crise (hub, port 8080):
 - each challenge description links to its row in the hub (/#mission-NN);
@@ -25,10 +31,10 @@ Usage (on the Pi, once the stack is up):
 First run on a fresh CTFd (no CTFD_TOKEN in .env): the script fills in CTFd's
 setup wizard itself (presets in SETUP_PRESETS, admin password from
 CTFD_ADMIN_PASSWORD), creates an admin API token and saves it as CTFD_TOKEN in
-.env. CTFd's interface language defaults to English (--locale to change it).
+.env. CTFd's interface language defaults to French (--locale to change it).
 
 Online (Cloudflare Tunnel, see CLOUDFLARE.md): pass the base domain instead.
-Every **Connect:** line becomes that challenge's own subdomain
+Every **Connexion :** line becomes that challenge's own subdomain
 (https://site.<domain>, https://share.<domain>, ...), the hub links become
 https://hub.<domain>. CTFd's own public URL comes from REVERSE_PROXY in
 docker-compose.cloudflare.yml (it then trusts cloudflared's X-Forwarded-*
@@ -71,11 +77,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HUB_PORT = 8080
 
 TITLE_RE = re.compile(r"^# (\d\d) · (.+?) — `([^`]+)` · \w+ · (\d+) pts", re.M)
-HINT_RE = re.compile(r"<details><summary>Hint (\d+) \(−(\d+)\)</summary>(.*?)</details>", re.S)
-CONNECT_RE = re.compile(r"^\*\*Connect:\*\* `([^`]+)`", re.M)
+HINT_RE = re.compile(r"<details><summary>Indice (\d+) \(−(\d+)\)</summary>(.*?)</details>", re.S)
+CONNECT_RE = re.compile(r"^\*\*Connexion :\*\* `([^`]+)`", re.M)
 HOST_PORT_RE = re.compile(r"http://<CTF-HOST>:\d+")
 
-# Online mode: the subdomain each challenge's **Connect:** line points at
+# Online mode: the subdomain each challenge's **Connexion :** line points at
 # (same names as the hub's *_URL values in docker-compose.cloudflare.yml).
 CONNECT_SUB = {"01": "site", "02": "site", "03": "site", "04": "site",
                "05": "share", "07": "share", "08": "share", "09": "share", "13": "share", "15": "share",
@@ -107,12 +113,10 @@ def parse_readme(path, host, domain=None):
     if not m:
         raise SystemExit(f"Unrecognised title line in {path}")
     num, name, category, value = m.group(1), m.group(2).strip(), m.group(3), int(m.group(4))
-    if category.startswith("Forensics"):
-        category = "Forensics"                     # "Forensics / Stego" -> one board column
 
     # description: everything after the title, up to the hints.
     # Evidence files are no longer handed out by the hub: each challenge is
-    # reached through a live service (its **Connect:** line — the DécaFlop site
+    # reached through a live service (its **Connexion :** line — the DécaFlop site
     # for 02/03, the internal share "Intranet DécaFlop" :8020 for 05/07/08/09/13/15),
     # so there are no hub /fichiers download links to generate here.
     body = text[m.end():].split("<details>", 1)[0].strip()
@@ -188,7 +192,7 @@ def ensure_user_mode(api, mode):
 # Every preset can be overridden in .env.
 SETUP_PRESETS = {
     "ctf_name": ("CTFD_NAME", "Opération Dernière Transition"),
-    "ctf_description": ("CTFD_DESCRIPTION", "DécaFlop CTF: find who rigged the race."),
+    "ctf_description": ("CTFD_DESCRIPTION", "CTF DécaFlop : retrouvez qui a truqué la course."),
     "challenge_visibility": ("CTFD_CHALLENGE_VISIBILITY", "private"),       # log in to see challenges
     "account_visibility": ("CTFD_ACCOUNT_VISIBILITY", "public"),
     "score_visibility": ("CTFD_SCORE_VISIBILITY", "public"),
@@ -325,7 +329,7 @@ def main():
     ap.add_argument("--base-domain", help="online mode (Cloudflare Tunnel): base domain of the lab "
                                           "subdomains, e.g. ctf.example.com (or CTF_DOMAIN in .env)")
     ap.add_argument("--env", default=os.path.join(ROOT, ".env"))
-    ap.add_argument("--locale", default="en", help="CTFd default interface language: en, fr, ... (default: en)")
+    ap.add_argument("--locale", default="fr", help="CTFd default interface language: fr, en, ... (default: fr)")
     ap.add_argument("--ids-file", default=os.path.join(ROOT, "handouts", "dist", "ctfd_ids.json"),
                     help="where to write the challenge ids for the hub's deep links")
     ap.add_argument("--user-mode", choices=("users", "teams"), default="users",
@@ -407,12 +411,21 @@ def main():
         print(f"Soft gate opened: challenge 01 hint {target[0]['id']} is now free (cost 0).")
         return
     existing = {c["name"]: c["id"] for c in api.call("GET", "/challenges?view=admin")}
+    # ids from the last run: a challenge whose name changed (the English names
+    # before the French switch) is updated in place instead of duplicated
+    try:
+        with open(args.ids_file, encoding="utf-8") as fh:
+            previous = {num: v["id"] for num, v in json.load(fh).items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        previous = {}
     ids = {}
 
     for ch in challenges:
         fields = {k: ch[k] for k in ("name", "category", "value", "description", "connection_info")}
-        if ch["name"] in existing:
-            cid = existing[ch["name"]]
+        cid = existing.get(ch["name"])
+        if cid is None and previous.get(ch["num"]) in existing.values():
+            cid = previous[ch["num"]]
+        if cid is not None:
             api.call("PATCH", f"/challenges/{cid}", {**fields, "state": "visible"})
             action = "updated"
         else:

@@ -1,17 +1,17 @@
-# 04 · Not Your Profile — `Web` · Medium · 100 pts
+# 04 · Pas votre profil — `Web` · Moyen · 100 pts
 
-> The DécaFlop Athlete Portal lets each competitor view their own profile. You
-> are logged in as guest bib **#1042**. The crew and admins use this same
-> portal — and rumour is the admin's profile has an audit log of who touched
-> the start lists.
+> Le portail athlètes de DécaFlop permet à chaque concurrent de consulter son
+> propre profil. Vous êtes connecté avec le dossard invité **n° 1042**. Le staff
+> et les admins utilisent le même portail, et la rumeur dit que le profil admin
+> garde un journal de qui a touché aux listes de départ.
 
-**Connect:** `http://<CTF-HOST>:8001` — start on the DécaFlop site: competitors reach
-the Athlete Portal from the championship page (`/triathlon`).
+**Connexion :** `http://<CTF-HOST>:8001`, en partant du site DécaFlop : les concurrents
+accèdent au portail athlètes depuis la page du championnat (`/triathlon`).
 
-Read a profile that isn't yours. The flag (and a key story clue) live on an
-account with a much lower number than yours.
+Lisez un profil qui n'est pas le vôtre. Le flag (et un indice important pour
+l'enquête) se trouve sur un compte dont le numéro est bien plus bas que le vôtre.
 
-**Flag format:** `TRIATHLON{...}`
+**Format du flag :** `TRIATHLON{...}`
 
-<details><summary>Hint 1 (−15)</summary>Look at the URL after you log in. What does it contain?</details>
-<details><summary>Hint 2 (−30)</summary>It's an IDOR. Change the id in <code>/profile/1042</code>. Crew/admin use low numbers like 1000–1001.</details>
+<details><summary>Indice 1 (−15)</summary>Regardez l'URL après la connexion. Que contient-elle ?</details>
+<details><summary>Indice 2 (−30)</summary>C'est une IDOR. Changez l'identifiant dans <code>/profile/1042</code>. Le staff et les admins ont des numéros bas, comme 1000 ou 1001.</details>

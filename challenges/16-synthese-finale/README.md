@@ -1,10 +1,10 @@
-# 16 · Rapport d'Incident Final — `Synthèse` · Final · 300 pts
+# 16 · Rapport d'Incident Final — `Collaboratif` · Final · 300 pts
 
 > Mission d'équipe, à jouer en dernier. Chaque équipe (Web, Forensics, SAP) détient
 > une pièce du dossier. Seule la corrélation de toutes les preuves permet de clore
 > l'incident : à vous de mettre vos trouvailles en commun.
 
-**Connect:** `http://<CTF-HOST>:8099` — salle de crise (War Room), le tableau de bord du rapport d'incident final.
+**Connexion :** `http://<CTF-HOST>:8099`, salle de crise (War Room), le tableau de bord du rapport d'incident final.
 
 Le flag n'est pas caché dans un fichier : il est révélé par le tableau de bord de la
 salle de crise lorsque les quatre champs du rapport concordent : l'identité du
@@ -17,4 +17,4 @@ lesquels. Le nombre de soumissions est limité : vérifiez vos preuves avec les 
 
 Une fois le flag affiché, recopiez-le ici.
 
-**Flag format:** `TRIATHLON{...}`
+**Format du flag :** `TRIATHLON{...}`

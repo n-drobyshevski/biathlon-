@@ -1,15 +1,15 @@
-# 12 · Print Your Own — `Web` · Hard · 175 pts
+# 12 · Imprimez le vôtre — `Web` · Difficile · 175 pts
 
-> DécaFlop lets finishers generate a certificate with their name on it. The
-> generator is a little too literal about the name you give it.
+> DécaFlop permet aux finishers de générer un certificat à leur nom. Le
+> générateur prend un peu trop au pied de la lettre le nom que vous lui donnez.
 
-**Connect:** `http://<CTF-HOST>:8012`
+**Connexion :** `http://<CTF-HOST>:8012`
 
-The name you submit is rendered on the server. Make the server print something
-it shouldn't.
+Le nom saisi est rendu côté serveur. Faites afficher au serveur quelque chose
+qu'il ne devrait pas montrer.
 
-**Flag format:** `TRIATHLON{...}`
+**Format du flag :** `TRIATHLON{...}`
 
-<details><summary>Hint 1 (−20)</summary>Put <code>{{7*7}}</code> in the name field. If the certificate shows <b>49</b>, the server is evaluating your input as a template (SSTI).</details>
-<details><summary>Hint 2 (−40)</summary>This is a Jinja2 template. From a template you can reach the app's configuration object: <code>{{ config }}</code> lists it.</details>
-<details><summary>Hint 3 (−70)</summary>The flag is a config key: <code>{{ config['FLAG'] }}</code> (or <code>{{ config.FLAG }}</code>).</details>
+<details><summary>Indice 1 (−20)</summary>Mettez <code>{{7*7}}</code> dans le champ du nom. Si le certificat affiche <b>49</b>, le serveur évalue votre saisie comme un modèle (SSTI).</details>
+<details><summary>Indice 2 (−40)</summary>C'est un modèle Jinja2. Depuis un modèle, on atteint l'objet de configuration de l'application : <code>{{ config }}</code> l'affiche.</details>
+<details><summary>Indice 3 (−70)</summary>Le flag est une clé de la configuration : <code>{{ config['FLAG'] }}</code> (ou <code>{{ config.FLAG }}</code>).</details>
