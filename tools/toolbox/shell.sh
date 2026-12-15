@@ -49,9 +49,11 @@ cat <<'BANNER'
    john (jumbo, zip2john), hashcat,
    jwt_tool, ffuf, unzip, python3
 
- Les services sont sur l'IP du Pi.
+ Les services sont sur l'IP du Pi, et ici
+ aussi sur localhost avec le même port.
  curl/wget pour récupérer un fichier :
    wget http://<IP-du-Pi>:<port>/<chemin>
+   wget http://localhost:<port>/<chemin>
  Pour un partage protégé par mot de passe :
    grab <url-du-fichier> [identifiant]
 
@@ -62,10 +64,11 @@ cat <<'BANNER'
  Molette : défiler. Maj + glisser : copier.
 
  En ligne (via Cloudflare), ce terminal n'a
- ni internet ni IP du Pi : visez le service
- par son nom interne, port 5000, le même
- que son sous-domaine (site, share, idor,
- sqli, jwt, git, ssti, sapgw), par exemple
+ ni internet ni IP du Pi : localhost marche
+ toujours, ou visez le service par son nom
+ interne, port 5000, le même que son
+ sous-domaine (site, share, idor, sqli,
+ jwt, git, ssti, sapgw), par exemple
    wget http://share:5000/<chemin>
 BANNER
 }

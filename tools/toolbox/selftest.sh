@@ -22,7 +22,7 @@ export XDG_DATA_HOME="$tmp/.local/share" XDG_CACHE_HOME="$tmp/.cache" XDG_CONFIG
 echo "Commandes installées"
 for t in git git-dumper curl wget python3 jq xxd strings file unzip \
          binwalk foremost exiftool pngcheck fls icat mmls tshark \
-         john zip2john hashcat jwt_tool ffuf grab; do
+         john zip2john hashcat jwt_tool ffuf grab socat; do
     if has "$t"; then ok "$t"; else bad "$t introuvable"; fi
 done
 

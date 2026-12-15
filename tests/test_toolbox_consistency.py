@@ -122,3 +122,23 @@ def test_selftest_checks_every_installed_command():
     # and the modes the hints rely on
     for needle in ("Raw-MD5", "HMAC-SHA256", "16500", "jwt_tool"):
         assert needle in selftest, needle
+
+
+def test_localhost_relays_match_the_published_ports():
+    # toolbox-init relays localhost:<port> to the service published on that
+    # port, so `curl localhost:8011` in the terminal works offline and online.
+    import yaml
+    init = (TOOLBOX / "init.sh").read_text()
+    loop = re.search(r"for fwd in (.*?); do", init, re.S).group(1).replace("\\", " ")
+    relays = dict(pair.split(":") for pair in loop.split())
+    assert "socat" in _apt_block() and "TCP4-LISTEN:${fwd%%:*},bind=127.0.0.1" in init
+    assert "--reuid=65534" in init and "--bounding-set=-all" in init   # nobody, no capabilities
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
+    published = {}
+    for name, svc in compose.items():
+        for p in svc.get("ports", []):
+            host, _, target = p.rpartition(":")
+            if target == "5000":
+                published[host.rsplit("}", 1)[-1]] = name
+    published.pop("8080")                                  # the hub: not a target, other network online
+    assert relays == published

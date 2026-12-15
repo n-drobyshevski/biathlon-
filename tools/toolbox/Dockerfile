@@ -53,7 +53,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         hashcat pocl-opencl-icd ocl-icd-libopencl1 \
         libssl3 zlib1g libbz2-1.0 libgmp10 libgomp1 \
         tshark binutils \
-        unzip xxd jq nano less openssh-client tmux \
+        unzip xxd jq nano less openssh-client tmux socat \
     && rm -rf /var/lib/apt/lists/*
 
 # John jumbo from stage 1. john finds its .conf next to the binary; the *2john

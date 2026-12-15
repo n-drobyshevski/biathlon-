@@ -27,4 +27,21 @@ fi
 # players' Unix names = their pseudos: write /etc/passwd + /etc/group (on the
 # volume) before anything looks a user up
 /usr/local/bin/player-shell --sync-users
+# localhost:<port> inside the terminal reaches the service published on that
+# port of the Pi, so `curl http://localhost:8011/` works like it does on the
+# Pi itself, offline and online alike. One socat relay per service, listening
+# on loopback only and forwarding to the service by its Compose name (resolved
+# per connection, so a service started later still works). Only the challenge
+# services and the share: never CTFd, the hub, CyberChef or the War Room,
+# which online are on other networks on purpose. The relays run as nobody,
+# with no capabilities, and are not players' processes (no seat uid), so
+# hidepid hides them and the watchdog ignores them.
+for fwd in 8001:staff 8004:idor 8006:sqli 8010:jwt 8011:gitleak \
+           8012:ssti 8014:sapgw 8020:share; do
+  setpriv --reuid=65534 --regid=65534 --clear-groups --inh-caps=-all \
+          --bounding-set=-all -- \
+    socat "TCP4-LISTEN:${fwd%%:*},bind=127.0.0.1,fork,reuseaddr" \
+          "TCP:${fwd#*:}:5000" </dev/null >/dev/null 2>&1 &
+done
+echo "toolbox-init: localhost:8001-8020 forwarded to the challenge services"
 exec setpriv --bounding-set=-sys_admin,-setpcap -- "$@"
